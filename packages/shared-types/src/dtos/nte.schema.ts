@@ -93,6 +93,8 @@ export const nteEmployeeSummarySchema = z.object({
   status: employeeStatusSchema,
   activeCount: z.number().int().min(0),
   pastCount: z.number().int().min(0),
+  /** The performance manager of today, or null when none is assigned. */
+  managerName: z.string().nullable().default(null),
 });
 export type NteEmployeeSummaryDto = z.infer<typeof nteEmployeeSummarySchema>;
 

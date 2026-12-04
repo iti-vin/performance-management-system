@@ -71,7 +71,7 @@ describe('JournalEntriesService', () => {
       [
         EmployeeDomain,
         table('guid', [
-          { guid: HR, company: 'Acme', status: 'active' },
+          { guid: HR, company: 'Acme', status: 'active', firstName: 'Hana', lastName: 'Reyes' },
           { guid: MANAGER, company: 'Acme', status: 'active' },
           { guid: EMPLOYEE, company: 'Acme', status: 'active' },
           { guid: OTHER, company: 'Acme', status: 'active' },
@@ -88,8 +88,8 @@ describe('JournalEntriesService', () => {
       [
         Cycle,
         table('cycleId', [
-          { cycleId: CYCLE, company: 'Acme' },
-          { cycleId: OTHER_CYCLE, company: 'Other' },
+          { cycleId: CYCLE, company: 'Acme', name: 'Q4 2026' },
+          { cycleId: OTHER_CYCLE, company: 'Other', name: 'Other company cycle' },
         ]),
       ],
     ]);
@@ -130,6 +130,29 @@ describe('JournalEntriesService', () => {
     expect(await service.list('manager', { employeeId: OTHER })).toEqual([]);
     await expect(service.get('manager', OTHER_ENTRY)).rejects.toThrow(NotFoundException);
     expect((await service.get('manager', TEAM_ENTRY)).entryId).toBe(TEAM_ENTRY);
+  });
+
+  it('names the author and the related cycle of each entry, for HR and for a manager', async () => {
+    rows(JournalEntry)[0]!.cycleId = CYCLE;
+    rows(JournalEntry)[1]!.cycleId = OTHER_CYCLE;
+
+    const [other, team] = await service.list('hr', {});
+
+    expect(team).toMatchObject({ entryId: TEAM_ENTRY, authorName: 'Hana Reyes', cycleName: 'Q4 2026' });
+    // A cycle of another company is never named.
+    expect(other).toMatchObject({ entryId: OTHER_ENTRY, authorName: 'Hana Reyes', cycleName: null });
+    expect((await service.list('manager', {}))[0]).toMatchObject({ authorName: 'Hana Reyes', cycleName: 'Q4 2026' });
+    expect(await service.get('manager', TEAM_ENTRY)).toMatchObject({ authorName: 'Hana Reyes', cycleName: 'Q4 2026' });
+  });
+
+  it('reads the names of a whole list with one query for the authors and one for the cycles', async () => {
+    rows(JournalEntry)[0]!.cycleId = CYCLE;
+    const find = (entity: unknown) => (tables.get(entity) as ReturnType<typeof table>).find;
+
+    await service.list('hr', {});
+
+    expect(find(EmployeeDomain)).toHaveBeenCalledTimes(1);
+    expect(find(Cycle)).toHaveBeenCalledTimes(1);
   });
 
   it('refuses an employee, even for their own entries', async () => {

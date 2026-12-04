@@ -3,7 +3,7 @@ import { useEffect, useRef, type RefObject } from "react";
 import type { FormActionResult } from "@/types/form-action";
 
 /** The controls that can take the focus. A radio group marks itself too, and cannot. */
-const INVALID_CONTROL = ["input:not([aria-hidden])", "textarea", '[role="radio"]', '[role="combobox"]']
+const INVALID_CONTROL = ["input:not([aria-hidden])", "textarea", '[role="radio"]', '[role="combobox"]', 'button[aria-haspopup="dialog"]']
   .map((control) => `${control}[aria-invalid="true"]`)
   .join(", ");
 

@@ -1,5 +1,5 @@
 import { ForbiddenException } from '@nestjs/common';
-import type { Repository } from 'typeorm';
+import { In, type Repository } from 'typeorm';
 import type { User } from '../../auth/entities/user.entity.js';
 import type { EmployeeDomain } from '../../employees/entities/employee-domain.entity.js';
 import type { CompanyResolver } from '../../kpi-goals/services/company-resolver.service.js';
@@ -29,6 +29,18 @@ export async function scopeOf(readers: ScopeReaders, userId: string): Promise<Fi
       ? new Set<string>()
       : await currentTeamOf(readers, viewer.company, viewer.actorId, dayOf(new Date()));
   return { ...viewer, team };
+}
+
+/** The full names of employees of the company, by GUID, in one query. */
+export async function employeeNamesOf(
+  employees: Repository<EmployeeDomain>,
+  company: string,
+  guids: Iterable<string>,
+): Promise<Map<string, string>> {
+  const wanted = [...new Set(guids)];
+  if (wanted.length === 0) return new Map();
+  const people = await employees.find({ where: { company, guid: In(wanted) } });
+  return new Map(people.flatMap((person) => (person.guid ? [[person.guid, `${person.firstName} ${person.lastName}`] as const] : [])));
 }
 
 /** The company and GUID of an HR account. An HR account with no employee record cannot sign a change. */

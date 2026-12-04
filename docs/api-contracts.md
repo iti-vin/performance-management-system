@@ -201,6 +201,13 @@ The service calculates and freezes the evidence snapshot. Release is allowed onl
 
 One response is allowed while the notice remains open, including after the deadline. The service determines notice ownership and state.
 
+**202 Files read fields (existing routes, 2026-12-04):**
+
+| Route                                              | Added field               | Meaning                                                                     |
+| -------------------------------------------------- | ------------------------- | --------------------------------------------------------------------------- |
+| `GET /nte-employees`                               | `managerName`             | The performance manager of today, or `null`                                 |
+| `GET /journal-entries`, `GET /journal-entries/:id` | `authorName`, `cycleName` | Names of the author and of the related cycle of the same company, or `null` |
+
 ### 6.8 PIP week assessment
 
 ```json

@@ -124,6 +124,13 @@
   --pms-ink-on-tint: var(--color-slate-950);
 
   /*
+   * Derived: the purple chip of a "Performance Observation" journal entry, from the 202 Files
+   * design of 2026-12-04. Same values in both themes, as the status tones are.
+   */
+  --pms-journal-observation-surface: #f5edff;
+  --pms-journal-observation-ink: #7a2fc0;
+
+  /*
    * Derived: the theme switch. Track and knob colors, and the sun and moon.
    */
   --pms-switch-track: var(--color-gray-200);

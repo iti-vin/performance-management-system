@@ -598,13 +598,14 @@ describe("Assessment Details", () => {
     expect(screen.getByText("This review is submitted. It cannot be changed.")).toBeTruthy();
   });
 
-  // Each fact grows by the same amount around its content: the space beside every divider is equal.
-  it("spaces the facts of one row evenly", async () => {
+  // The rule of the designer: each fact starts at the left of its column, not centered in it.
+  it("starts each fact of the row at the left of its column", async () => {
     await show({ stages: STAGES });
 
     const facts = screen.getByRole("region", { name: "Review summary" }).querySelector("dl");
-    // The row cancels the side padding of the card, so the two ends get the same space as a divider.
-    expect(facts).toHaveClass("@2xl:flex", "@2xl:-mx-4", "@2xl:*:flex-auto", "@2xl:*:justify-center", "@2xl:*:px-2");
+    // The row cancels the side padding of the card, so the first fact lines up with the card content.
+    expect(facts).toHaveClass("@2xl:flex", "@2xl:-mx-4", "@2xl:*:flex-auto", "@2xl:*:px-4");
+    expect(facts?.className).not.toContain("justify-center");
     // A fact never gets narrower than its longest word.
     expect(facts).toHaveClass("@2xl:*:min-w-min");
     expect(facts?.className).not.toContain("grid-cols-[");

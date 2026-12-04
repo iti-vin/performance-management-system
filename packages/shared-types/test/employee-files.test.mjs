@@ -163,13 +163,44 @@ test("a masterlist row names the employee and counts the active and the past not
     activeCount: 1,
     pastCount: 0,
   };
-  assert.deepEqual(shared.nteEmployeeSummarySchema.parse(row), row);
+  // A row of an API with no manager name yet reads as no manager.
+  assert.deepEqual(shared.nteEmployeeSummarySchema.parse(row), {
+    ...row,
+    managerName: null,
+  });
+  assert.equal(
+    shared.nteEmployeeSummarySchema.parse({ ...row, managerName: "Ana Reyes" })
+      .managerName,
+    "Ana Reyes",
+  );
   assert.deepEqual(
     paths(
       shared.nteEmployeeSummarySchema.safeParse({ ...row, activeCount: -1 }),
     ),
     ["activeCount"],
   );
+});
+
+test("a journal entry as read names its author and its related cycle, when they are known", () => {
+  const row = {
+    entryId: guid(221),
+    employeeId: guid(27),
+    authorId: guid(25),
+    company: "Mayon Consolidated Inc.",
+    entryDate: "2026-11-04",
+    entryType: "progress",
+    title: "Feature release",
+    description: null,
+    cycleId: null,
+    createdAt: "2026-11-04T08:00:00+08:00",
+  };
+  assert.deepEqual(shared.journalEntryViewSchema.parse(row), {
+    ...row,
+    authorName: null,
+    cycleName: null,
+  });
+  const named = { ...row, authorName: "Ana Reyes", cycleName: "Q4 2026" };
+  assert.deepEqual(shared.journalEntryViewSchema.parse(named), named);
 });
 
 test("a list of notices or journal entries filters by one employee GUID and refuses any other key", () => {

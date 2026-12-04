@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { ACCOMPLISHMENT_STATUS_TONES, GOAL_STATUS_TONES } from "@/constants/domain-labels";
+import { ACCOMPLISHMENT_STATUS_TONES, GOAL_STATUS_TONES, NTE_STATUS_TONES } from "@/constants/domain-labels";
 
 const colors = readFileSync(join(__dirname, "../../src/styles/colors.css"), "utf8");
 const [light = "", dark = ""] = colors.split("\n.dark {");
@@ -101,5 +101,20 @@ describe("the stage card washes", () => {
       expect(share, tone).toBeGreaterThan(0);
       expect(contrast(text, blend(token(light, `--pms-review-${tone}-accent`), panel, share)), tone).toBeGreaterThanOrEqual(4.5);
     }
+  });
+});
+
+// 202 Files, from the design of 2026-12-04: Issued green, Closed blue, and a purple chip for an observation.
+describe("the 202 Files colors", () => {
+  it("shows an issued notice green and a closed one blue", () => {
+    expect(NTE_STATUS_TONES.issued).toBe("complete");
+    expect(NTE_STATUS_TONES.closed).toBe("active");
+  });
+
+  it("keeps the observation chip ink at 4.5 to 1 or better, the same in both themes", () => {
+    const surface = token(light, "--pms-journal-observation-surface");
+
+    expect(contrast(token(light, "--pms-journal-observation-ink"), surface)).toBeGreaterThanOrEqual(4.5);
+    expect(dark).not.toContain("--pms-journal-observation-");
   });
 });

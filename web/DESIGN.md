@@ -168,7 +168,7 @@ Deviations from the accessibility baseline, each chosen by the user on 2026-12-0
 | Deviation | Detail |
 | --- | --- |
 | White on the light button blue | 2.9 to 1 at rest, under 4.5 to 1 |
-| Search and filter selects with no label on screen | The labels stay for assistive technology. The box shows "All ..." or the placeholder, and a chosen value reads "Status: Locked". Form fields keep visible labels |
+| Search and filter selects with no label on screen | The labels stay for assistive technology. The box shows "All ..." or the placeholder, and a chosen value shows alone, with no filter name before it (user, 2026-12-04). Form fields keep visible labels |
 | Page state in the URL | Only the Reviews list and the KPI Goal Templates list keep it there. Other lists and their tabs keep it in memory |
 | No "Skip to content" link (WCAG 2.4.1) | A screen reader passes the menu by the `main` and navigation landmarks (technique ARIA11). A keyboard user with no screen reader tabs through the menu to reach the page |
 
@@ -225,7 +225,7 @@ The header reads "Review Details" with the assessment and the employee under it.
 | --- | --- |
 | Card | `components/molecules/section-card.tsx`: icon, title, a rule from edge to edge (not on Evaluation Overview), padding 16 px, 24 px from `sm` |
 | Card title | `text-pms-card-title`: 16 px, 600. Names, values, section and question titles 14 px, 600. Labels 13 px, the smallest size |
-| Facts | One row from 42rem of card: each fact is as wide as its content plus an equal share of the rest, so the space beside every divider and at both ends is the same |
+| Facts | One row from 42rem of card: each fact is as wide as its content plus an equal share of the rest, and starts at the left of that width, 16 px after its divider, not centered (designer, 2026-12-04) |
 | Stages | Equal columns with the arrow in the middle of the gap. Two or three stages in a row from 36rem; four or five in two columns until 42rem, then in a row, with the mark over the words until 64rem. A check on a finished stage and its number on any other; an outline status on the open stage, a lock on a locked one |
 | Stage tones (2026-12-02) | A card takes the tone of its status, as a light wash of the accent (`--pms-review-*-accent` at 10 percent, border at 40): finished green, Not Started amber, Locked gray. In Progress has no wash, because its pale badge would vanish into one: a white card with the border `--pms-review-active-border` (`#BFDBFECC`, as given on 2026-12-02) and a blue mark. This map is local to the cards (`STAGE_TONES`): the lists keep their own, where Submitted is amber. The active stage is where the work stands: the first stage that is not submitted, or the last one when all are. It does not follow the review that is open (that may be a locked one). It has a blue mark and `aria-current="step"`; its card is the primary color, except in progress, which keeps the white card and the blue border |
 | Stage links | A card that the API gives a review id opens it (`GuardedLink`); the review that is open, a locked stage, an anonymous group, and a card with no id are not links. A move away from unsaved answers asks first, as Back does |
@@ -249,6 +249,34 @@ The header reads "Review Details" with the assessment and the employee under it.
 | 40 px icon tiles | 32 px | The one-row card fits beside the sidebar at 1440 |
 
 Left out with the design, 2026-12-01: the name of the reviewer on the stage cards (a review with no stage card still names the reviewer and the review type), the name, version, and description of the behavioral template, the note about Not Observed, and the status badge of the goal report.
+
+#### 202 Files
+
+Source: thirteen images from the designer, 2026-12-04. Not read from the Figma inspector.
+
+| Part | Rule |
+| --- | --- |
+| List | One table of employees. Sort on Last Updated only: the latest journal entry or notice change, "No Entries" with none |
+| Employee file | "Back to 202 Files", a facts card of four equal columns (dividers from 42rem of card), tabs kept in `?tab=`. The header button follows the tab, for HR in another person's file only |
+| Journal | Cards, newest date first. Search, "All Records" (entry type), and a date range |
+| Date range | `components/molecules/date-range-field.tsx`: two months (one below 1024 px), This month, Last 30 days, Reset, Apply. Solid `--pms-button` ends, `--pms-review-active-surface` between |
+| Type chips | Coaching / Feedback `active`, Achievement `complete`, Performance Observation `--pms-journal-observation-*` (`#7a2fc0` on `#f5edff`, the same in both themes), any other stored value `neutral` |
+| Notice tones | Issued is green (`complete`) and Closed blue (`active`), as the images show: the reverse of the earlier mapping |
+| Notice view | A dialog over the file, named in the address (`?notice=`). Buttons by status; none on Closed or Cancelled. A cancel replaces the view with its reason dialog, with a red Confirm |
+| Forms | A page of their own: back link, header with the save, one "General Information" card of two columns from 48rem. "Recorded By" is a disabled box |
+
+Changes from the images, for the designer to confirm:
+
+| Image | App | Reason |
+| --- | --- | --- |
+| "Issued By" filled on a draft | "Not issued" | A draft has no issuer |
+| History line "Published ... by" | "Nov 25, 2026 by ..." | A draft is not published |
+| "Record a performance confidential performance log." | "Record a confidential performance log." | Doubled words |
+| "Canceled" | "Cancelled" | The spelling of the app |
+| "All Entry" | "All Records" | As the other images |
+| No required stars on the notice form | Stars | The validation rule above |
+| No note on the journal form | "An entry cannot be edited or deleted after you add it." | The entry is permanent |
+| "Contents are locked" | Kept as the designer wrote it | It differs from the wording rule above |
 
 #### Reviews table
 

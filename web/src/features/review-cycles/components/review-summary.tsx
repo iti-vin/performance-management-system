@@ -50,12 +50,12 @@ interface Fact {
 /**
  * The five facts of a review with stage cards: one row with dividers from 42rem of card, which
  * the review column has at 1440 with the sidebar open. Each fact is as wide as its content plus an
- * equal share of what is left, and centered in it: the space beside every divider and at both
- * ends is the same. The row cancels the side padding of the card for that.
+ * equal share of what is left, and starts at the left of that width, one padding after its divider.
+ * The row cancels the side padding of the card, so the first fact lines up with the card content.
  * Below that width, the employee stands over two columns.
  */
 const ONE_ROW_CLASS =
-  "@2xl:-mx-4 @2xl:flex @2xl:items-stretch @2xl:gap-0 @2xl:*:min-w-min @2xl:*:flex-auto @2xl:*:justify-center @2xl:*:px-2 @2xl:*:not-first:border-s @2xl:*:not-first:border-border";
+  "@2xl:-mx-4 @2xl:flex @2xl:items-stretch @2xl:gap-0 @2xl:*:min-w-min @2xl:*:flex-auto @2xl:*:px-4 @2xl:*:not-first:border-s @2xl:*:not-first:border-border";
 
 /** The reviewer and the review type show here only where no stage card names them. */
 function factsOf(review: ReviewDetailDto): Fact[] {

@@ -82,11 +82,18 @@ export const NTE_STATUS_LABELS = {
 
 export const NTE_STATUS_TONES = {
   draft: "neutral",
-  issued: "active",
+  issued: "complete",
   responded: "queued",
-  closed: "complete",
+  closed: "active",
   cancelled: "alert",
 } as const satisfies Record<NteStatus, ReviewTone>;
+
+/*
+ * The choices of the 202 Files forms, from the design. The API takes any text, so a stored value
+ * outside these lists still shows as it is.
+ */
+export const NTE_CATEGORIES = ["Attendance", "Performance", "Conduct"] as const;
+export const JOURNAL_ENTRY_TYPES = ["Coaching / Feedback", "Performance Observation", "Achievement"] as const;
 
 export const PIP_STATUS_LABELS = {
   awaiting_planning: "Awaiting Planning",

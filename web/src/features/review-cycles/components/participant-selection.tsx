@@ -121,7 +121,7 @@ export function ParticipantSelection({
                       className="min-h-pms-touch max-w-full rounded-pms-control"
                     >
                       <SelectValue className="min-w-0">
-                        {value ? `${label}: ${value}` : allLabel}
+                        {value ?? allLabel}
                       </SelectValue>
                     </SelectTrigger>
                     <SelectContent alignItemWithTrigger={false}>

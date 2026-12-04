@@ -18,6 +18,8 @@ interface DateFieldProps {
   value: Date | null;
   onChange: (value: Date | null) => void;
   placeholder?: string;
+  /** A date-fns pattern of the chosen day. */
+  displayFormat?: string;
   disabled?: boolean;
   minDate?: Date;
   maxDate?: Date;
@@ -31,6 +33,7 @@ export function DateField({
   value,
   onChange,
   placeholder = "Select a date",
+  displayFormat = "MMM d, yyyy",
   disabled,
   minDate,
   maxDate,
@@ -46,12 +49,13 @@ export function DateField({
         {...aria}
         className={cn(
           buttonVariants({ variant: "outline" }),
-          "min-h-pms-touch w-full min-w-0 justify-between rounded-pms-control font-normal",
+          // The border of an input: with the outline border it reads as a disabled box beside one.
+          "min-h-pms-touch w-full min-w-0 justify-between rounded-pms-control border-input bg-transparent font-normal",
           !value && "text-muted-foreground",
         )}
       >
         <span className="truncate">
-          {value ? format(value, "MMM d, yyyy") : placeholder}
+          {value ? format(value, displayFormat) : placeholder}
         </span>
         <CalendarIcon aria-hidden="true" />
       </PopoverTrigger>
@@ -59,7 +63,7 @@ export function DateField({
         <Calendar
           mode="single"
           selected={value ?? undefined}
-          defaultMonth={value ?? undefined}
+          defaultMonth={value ?? minDate}
           disabled={[
             ...(minDate ? [{ before: minDate }] : []),
             ...(maxDate ? [{ after: maxDate }] : []),

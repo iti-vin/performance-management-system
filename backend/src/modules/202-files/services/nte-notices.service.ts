@@ -23,11 +23,11 @@ import { EmployeeDomain } from '../../employees/entities/employee-domain.entity.
 import { EmployeeStatus } from '../../employees/types/employee-status.enum.js';
 import { CompanyResolver } from '../../kpi-goals/services/company-resolver.service.js';
 import { ManagerAssignment } from '../../review-cycles/entities/manager-assignment.entity.js';
-import { dayOf } from '../../review-cycles/services/cycle-facts.js';
+import { appliedManagersOf, dayOf } from '../../review-cycles/services/cycle-facts.js';
 import { Notification } from '../entities/notification.entity.js';
 import { NteNotice } from '../entities/nte-notice.entity.js';
 import { NteReadReceipt } from '../entities/nte-read-receipt.entity.js';
-import { HR_ONLY, hrActorOf, scopeOf, type FileScope as Scope, type ScopeReaders } from './file-scope.js';
+import { employeeNamesOf, HR_ONLY, hrActorOf, scopeOf, type FileScope as Scope, type ScopeReaders } from './file-scope.js';
 
 /** What an employee or a manager may see: never a draft, never a cancelled notice (PRD 11.3). */
 const SUBJECT_STATUSES: readonly NteStatus[] = ['issued', 'responded', 'closed'];
@@ -87,6 +87,9 @@ export class NteNoticesService {
       where: { company: scope.company, employeeId: In(listed.map((person) => person.guid)) },
     });
     const pastStatuses: NteStatus[] = scope.isAdmin ? ['closed', 'cancelled'] : ['closed'];
+    const managerOf = await appliedManagersOf(this.readers, scope.company, listed.map((person) => person.guid), dayOf(new Date()));
+    // Read apart from the list: the list of a manager does not hold the manager.
+    const managerNames = await employeeNamesOf(this.employees, scope.company, managerOf.values());
     const count = (employeeId: string, statuses: readonly NteStatus[]) =>
       notices.filter((row) => row.employeeId === employeeId && statuses.includes(row.status)).length;
     return listed.map((person) => ({
@@ -99,6 +102,7 @@ export class NteNoticesService {
       status: person.status,
       activeCount: count(person.guid, ACTIVE_STATUSES),
       pastCount: count(person.guid, pastStatuses),
+      managerName: managerNames.get(managerOf.get(person.guid) ?? '') ?? null,
     }));
   }
 

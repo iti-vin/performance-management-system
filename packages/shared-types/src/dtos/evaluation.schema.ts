@@ -42,6 +42,16 @@ export type EvaluationHistoryDto = z.infer<typeof evaluationHistoryDtoSchema>;
 export const journalEntryDtoSchema = journalEntriesRowSchema;
 export type JournalEntryDto = z.infer<typeof journalEntryDtoSchema>;
 
+/**
+ * A journal entry as the API reads it out: with the name of its author and of its related cycle.
+ * A manager has no way to look either up: their masterlist holds the team only.
+ */
+export const journalEntryViewSchema = journalEntryDtoSchema.extend({
+  authorName: z.string().nullable().default(null),
+  cycleName: z.string().nullable().default(null),
+});
+export type JournalEntryViewDto = z.infer<typeof journalEntryViewSchema>;
+
 /** The longest remarks or reason of an accomplishment, and the most values of one report. */
 export const ACCOMPLISHMENT_TEXT_MAX_LENGTH = 2000;
 export const MAX_ACCOMPLISHMENT_ACTUALS = 200;

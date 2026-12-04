@@ -10,7 +10,10 @@ import { CompanyResolver } from '../../kpi-goals/services/company-resolver.servi
 import { Cycle } from '../../review-cycles/entities/cycle.entity.js';
 import { ManagerAssignment } from '../../review-cycles/entities/manager-assignment.entity.js';
 import { JournalEntry } from '../entities/journal-entry.entity.js';
-import { hrActorOf, scopeOf, type FileScope, type ScopeReaders } from './file-scope.js';
+import { employeeNamesOf, hrActorOf, scopeOf, type FileScope, type ScopeReaders } from './file-scope.js';
+
+/** An entry as it is read out, with the names that a reader cannot look up. */
+export type NamedJournalEntry = JournalEntry & { authorName: string | null; cycleName: string | null };
 
 const NOT_FOUND = 'Journal entry not found.';
 /** Nobody reads or writes the journal about themselves, HR included. */
@@ -26,13 +29,14 @@ export class JournalEntriesService {
     @InjectRepository(EmployeeDomain) employees: Repository<EmployeeDomain>,
     @InjectRepository(ManagerAssignment) managers: Repository<ManagerAssignment>,
     @InjectRepository(User) users: Repository<User>,
+    @InjectRepository(Cycle) private readonly cycles: Repository<Cycle>,
     companies: CompanyResolver,
     private readonly dataSource: DataSource,
   ) {
     this.readers = { users, employees, managers, companies };
   }
 
-  async list(userId: string, filter: { employeeId?: string }): Promise<JournalEntry[]> {
+  async list(userId: string, filter: { employeeId?: string }): Promise<NamedJournalEntry[]> {
     const scope = await this.readerScope(userId);
     const allowed = scope.isAdmin ? null : [...scope.team];
     if (filter.employeeId && allowed && !allowed.includes(filter.employeeId)) return [];
@@ -41,16 +45,32 @@ export class JournalEntriesService {
       where: { company: scope.company, ...(employeeId ? { employeeId } : {}) },
       order: { createdAt: 'DESC' },
     });
-    return rows.filter((row) => !isAbout(scope, row.employeeId));
+    return this.named(scope.company, rows.filter((row) => !isAbout(scope, row.employeeId)));
   }
 
-  async get(userId: string, entryId: string): Promise<JournalEntry> {
+  async get(userId: string, entryId: string): Promise<NamedJournalEntry> {
     const scope = await this.readerScope(userId);
     const entry = await this.entries.findOne({ where: { entryId, company: scope.company } });
     if (!entry || isAbout(scope, entry.employeeId) || (!scope.isAdmin && !scope.team.has(entry.employeeId))) {
       throw new NotFoundException(NOT_FOUND);
     }
-    return entry;
+    const [read] = await this.named(scope.company, [entry]);
+    return read!;
+  }
+
+  /** Adds the author and cycle names, from one query each. Both stay inside the company. */
+  private async named(company: string, rows: readonly JournalEntry[]): Promise<NamedJournalEntry[]> {
+    const cycleIds = [...new Set(rows.flatMap((row) => (row.cycleId ? [row.cycleId] : [])))];
+    const [authors, cycles] = await Promise.all([
+      employeeNamesOf(this.readers.employees, company, rows.map((row) => row.authorId)),
+      cycleIds.length === 0 ? [] : this.cycles.find({ where: { company, cycleId: In(cycleIds) } }),
+    ]);
+    const cycleNames = new Map(cycles.map((cycle) => [cycle.cycleId, cycle.name]));
+    return rows.map((row) => ({
+      ...row,
+      authorName: authors.get(row.authorId) ?? null,
+      cycleName: row.cycleId ? (cycleNames.get(row.cycleId) ?? null) : null,
+    }));
   }
 
   async create(userId: string, body: CreateJournalEntryRequestDto): Promise<JournalEntry> {

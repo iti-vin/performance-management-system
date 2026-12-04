@@ -41,3 +41,11 @@ const WORKSPACE_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: WORKSPACE_TIM
 export function workspaceDay(instant: Date): string {
   return WORKSPACE_DAY.format(instant);
 }
+
+const TIME_FORMAT = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: WORKSPACE_TIME_ZONE });
+
+/** The time of an instant in Manila, "10:14 AM". */
+export function formatWorkspaceTime(value: string): string {
+  // Newer ICU writes a narrow no-break space before AM and PM.
+  return TIME_FORMAT.format(new Date(value)).replace(/ /g, " ");
+}

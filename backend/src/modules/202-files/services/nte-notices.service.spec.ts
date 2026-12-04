@@ -204,6 +204,15 @@ describe('NteNoticesService', () => {
       expect(list[0]).toMatchObject({ activeCount: 2, pastCount: 0 });
     });
 
+    it('names the current manager of each employee, also one who is not in the list', async () => {
+      const all = await service.listEmployees('hr');
+      expect(all.find((row) => row.employeeId === EMPLOYEE)?.managerName).toBe('First26 Last26');
+      expect(all.find((row) => row.employeeId === OTHER)?.managerName).toBeNull();
+
+      // The manager is not a row of their own team list.
+      expect((await service.listEmployees('manager'))[0]?.managerName).toBe('First26 Last26');
+    });
+
     it('refuses someone who is neither HR nor a manager of a team', async () => {
       await expect(service.listEmployees('employee')).rejects.toThrow(ForbiddenException);
     });

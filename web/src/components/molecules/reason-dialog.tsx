@@ -6,6 +6,7 @@ import { XIcon } from "lucide-react";
 import {
   DIALOG_BOX_CLASS,
   DIALOG_CLOSE_CLASS,
+  DIALOG_DESTRUCTIVE_CLASS,
   DIALOG_FOOTER_CLASS,
   DIALOG_HEAD_CLASS,
   DIALOG_TITLE_CLASS,
@@ -31,6 +32,9 @@ interface ReasonDialogProps {
   confirmLabel: string;
   /** The words of the button that changes nothing. */
   cancelLabel?: string;
+  placeholder?: string;
+  /** True when confirming throws a record away: the button is red. */
+  isDestructive?: boolean;
   /** Smallest reason length after trimming. Defaults to 1. */
   minLength?: number;
   onClose: () => void;
@@ -46,6 +50,8 @@ export function ReasonDialog({
   confirmLabel,
   cancelLabel = "Cancel",
   minLength = 1,
+  placeholder,
+  isDestructive = false,
   onClose,
   onConfirm,
 }: ReasonDialogProps) {
@@ -66,6 +72,8 @@ export function ReasonDialog({
             confirmLabel={confirmLabel}
             cancelLabel={cancelLabel}
             minLength={minLength}
+            placeholder={placeholder}
+            isDestructive={isDestructive}
             onClose={onClose}
             onConfirm={onConfirm}
           />
@@ -82,6 +90,8 @@ function ReasonForm({
   confirmLabel,
   cancelLabel,
   minLength,
+  placeholder,
+  isDestructive,
   onClose,
   onConfirm,
 }: Omit<ReasonDialogProps, "open"> & {
@@ -125,6 +135,7 @@ function ReasonForm({
           {(control) => (
             <Textarea
               {...control}
+              placeholder={placeholder}
               value={reason}
               onChange={(event) => {
                 setReason(event.currentTarget.value);
@@ -143,7 +154,7 @@ function ReasonForm({
         >
           {cancelLabel}
         </Button>
-        <Button type="submit" className="min-h-pms-touch">
+        <Button type="submit" variant={isDestructive ? "destructive" : "default"} className={`min-h-pms-touch ${isDestructive ? DIALOG_DESTRUCTIVE_CLASS : ""}`}>
           {confirmLabel}
         </Button>
       </DialogFooter>

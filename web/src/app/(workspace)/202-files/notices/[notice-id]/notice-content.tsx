@@ -1,36 +1,28 @@
-import type { CurrentUserDto, NteHistoryDto, NteNoticeForSubjectDto } from "@pms/shared-types";
-import { notFound } from "next/navigation";
+import type { CurrentUserDto, NteNoticeForSubjectDto } from "@pms/shared-types";
+import { notFound, redirect } from "next/navigation";
 
 import { getCurrentUser } from "@/features/auth/services/current-user";
 import { FilesNotice } from "@/features/employee-files/components/files-notice";
-import { NoticeDetail, type NoticeViewer } from "@/features/employee-files/components/notice-detail";
-import { NoticeDraftForm } from "@/features/employee-files/components/notice-draft-form";
-import {
-  cancelNotice,
-  closeNotice,
-  issueNotice,
-  recordNoticeRead,
-  respondToNotice,
-  updateNoticeDraft,
-} from "@/features/employee-files/services/file-actions";
-import { getFileEmployees, getNotice, getNoticeHistory } from "@/features/employee-files/services/file-reader";
-import { workspaceDay } from "@/utils/workspace-date";
+import { NoticeDetail } from "@/features/employee-files/components/notice-detail";
+import { employeeHref } from "@/features/employee-files/services/employee-names";
+import { recordNoticeRead, respondToNotice } from "@/features/employee-files/services/file-actions";
+import { getFileEmployees, getNotice } from "@/features/employee-files/services/file-reader";
 
 export interface NoticeContentProps {
   params: Promise<{ "notice-id": string }>;
 }
 
 /**
- * HR acts on every notice but one about themselves. A manager reads the notices of the team. Anyone
- * answers a notice about themselves like any employee. The API decides what each one may see and do.
+ * Whether the account reads this notice as its employee. HR reads every other notice, and a manager
+ * those of the team, over the file of that employee. A notice about the account itself is read and
+ * answered like any employee, HR included.
  */
-async function viewerOf(user: CurrentUserDto | null, notice: NteNoticeForSubjectDto): Promise<NoticeViewer> {
-  if (user?.role !== "ADMIN" && user?.role !== "MANAGER") return "employee";
+async function isOwnNotice(user: CurrentUserDto | null, notice: NteNoticeForSubjectDto): Promise<boolean> {
+  if (user?.role !== "ADMIN" && user?.role !== "MANAGER") return true;
   const listed = await getFileEmployees();
   const subject = listed.kind === "ok" ? listed.data.find((row) => row.employeeId === notice.employeeId) : undefined;
-  // A notice about the account itself is read and answered like any employee, HR included.
-  if (user.role === "ADMIN") return subject && subject.code === user.employeeCode ? "employee" : "hr";
-  return subject ? "manager" : "employee";
+  if (user.role === "ADMIN") return subject !== undefined && subject.code === user.employeeCode;
+  return !subject;
 }
 
 export async function NoticeContent({ params }: NoticeContentProps) {
@@ -40,35 +32,7 @@ export async function NoticeContent({ params }: NoticeContentProps) {
   if (result.kind !== "ok") return <FilesNotice kind={result.kind} />;
 
   const notice = result.data;
-  const viewer = await viewerOf(user, notice);
-  const history: NteHistoryDto[] = [];
-  if (viewer === "hr") {
-    const events = await getNoticeHistory(noticeId);
-    if (events.kind === "ok") history.push(...events.data);
-  }
-  const today = workspaceDay(new Date());
+  if (!(await isOwnNotice(user, notice))) redirect(`${employeeHref(notice.employeeId)}?tab=nte&notice=${noticeId}`);
 
-  return (
-    <div className="grid min-w-0 gap-pms-section">
-      <NoticeDetail
-        notice={notice}
-        viewer={viewer}
-        today={today}
-        history={history}
-        onIssue={issueNotice.bind(null, noticeId)}
-        onClose={closeNotice.bind(null, noticeId)}
-        onCancel={cancelNotice.bind(null, noticeId)}
-        onRespond={respondToNotice.bind(null, noticeId)}
-        onRead={recordNoticeRead.bind(null, noticeId)}
-      />
-      {viewer === "hr" && notice.status === "draft" && (
-        <section className="grid gap-4" aria-labelledby="edit-draft">
-          <h3 id="edit-draft" className="text-pms-section-title">
-            Edit Draft
-          </h3>
-          <NoticeDraftForm employeeId={notice.employeeId} today={today} draft={notice} onSave={updateNoticeDraft.bind(null, noticeId)} />
-        </section>
-      )}
-    </div>
-  );
+  return <NoticeDetail notice={notice} onRespond={respondToNotice.bind(null, noticeId)} onRead={recordNoticeRead.bind(null, noticeId)} />;
 }

@@ -22,6 +22,7 @@ interface FormSelectProps<Value extends string> {
   value: Value | null;
   options: readonly { value: Value; label: string }[];
   onChange: (value: Value) => void;
+  placeholder?: string;
   description?: string;
   /** Inline error message. Also marks the control invalid. */
   error?: string;
@@ -35,6 +36,7 @@ export function FormSelect<Value extends string>({
   value,
   options,
   onChange,
+  placeholder = "Select an option",
   description,
   error,
   required,
@@ -69,7 +71,7 @@ export function FormSelect<Value extends string>({
           aria-describedby={describedBy}
           className="min-h-pms-touch w-full min-w-0 rounded-pms-control"
         >
-          <SelectValue placeholder="Select an option">
+          <SelectValue placeholder={placeholder}>
             {options.find((option) => option.value === value)?.label}
           </SelectValue>
         </SelectTrigger>

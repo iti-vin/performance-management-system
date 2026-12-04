@@ -159,11 +159,12 @@ describe("FilterBar", () => {
     expect(screen.queryByRole("button", { name: "Clear Filters" })).toBeNull();
   });
 
-  it("says which filter a chosen value belongs to, and clears every filter", async () => {
+  it("shows the chosen item alone, with no filter name before it, and clears every filter", async () => {
     const onSearchChange = vi.fn();
     render(<FilterBar searchLabel="Search" searchValue="" onSearchChange={onSearchChange} filters={[{ ...status, value: "locked" }]} />);
 
-    expect(screen.getByRole("combobox", { name: "Status" })).toHaveTextContent("Status: Locked");
+    // The box ends with its arrow, so the words are matched from the start.
+    expect(screen.getByRole("combobox", { name: "Status" }).textContent).toMatch(/^Locked/);
 
     await userEvent.setup().click(screen.getByRole("button", { name: "Clear Filters" }));
     expect(onSearchChange).toHaveBeenCalledWith("");

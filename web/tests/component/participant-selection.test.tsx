@@ -84,6 +84,16 @@ describe("ParticipantSelection", () => {
     expect(onSelectionChange).toHaveBeenCalledWith([MARIA]);
   });
 
+  it("shows the chosen department alone in its box, with no filter name before it", async () => {
+    const user = userEvent.setup();
+    renderStep();
+
+    await user.click(screen.getByRole("combobox", { name: "Department" }));
+    await user.click(await screen.findByRole("option", { name: "Engineering" }));
+
+    expect(screen.getByRole("combobox", { name: "Department" }).textContent).toMatch(/^Engineering/);
+  });
+
   it("says how many are selected", () => {
     renderStep([IGING, MARIA]);
 

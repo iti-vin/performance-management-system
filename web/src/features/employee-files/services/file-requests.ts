@@ -20,6 +20,8 @@ export interface JournalDraft {
   entryType: string;
   title: string;
   description: string;
+  /** Empty for no related cycle. */
+  cycleId: string;
 }
 
 /** A body for the API, or the problem of each field. */
@@ -57,6 +59,6 @@ export function noticeRequestOf(employeeId: string, draft: NoticeDraft, today: s
 
 /** The request of a new journal entry (PRD 11.5): every field but the cycle is required. */
 export function journalRequestOf(employeeId: string, draft: JournalDraft): Checked<CreateJournalEntryRequestDto> {
-  const parsed = createJournalEntryRequestSchema.safeParse({ employeeId, ...draft, cycleId: null });
+  const parsed = createJournalEntryRequestSchema.safeParse({ employeeId, ...draft, cycleId: draft.cycleId || null });
   return parsed.success ? { body: parsed.data } : { errors: errorsOf(parsed.error.issues, draft.entryDate === "" ? "entryDate" : undefined) };
 }

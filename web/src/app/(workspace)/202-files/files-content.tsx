@@ -1,12 +1,13 @@
 import { getCurrentUser } from "@/features/auth/services/current-user";
 import { NoticeTable } from "@/features/employee-files/components/file-tables";
 import { FilesNotice } from "@/features/employee-files/components/files-notice";
-import { FilesTabs } from "@/features/employee-files/components/files-tabs";
+import { FilesMasterlist } from "@/features/employee-files/components/files-masterlist";
 import { getFileEmployees, getJournalEntries, getNotices } from "@/features/employee-files/services/file-reader";
+import { masterlistRows } from "@/features/employee-files/services/masterlist";
 
 /**
  * The body of 202 Files. An employee reads their own issued notices only; HR and managers get the
- * Journal Entries and NTE Files tabs. The API decides what each one reads.
+ * list of employees, and open a file from it. The API decides what each one reads.
  */
 export async function FilesContent() {
   const user = await getCurrentUser();
@@ -23,8 +24,9 @@ export async function FilesContent() {
     );
   }
 
-  const [employees, entries] = await Promise.all([getFileEmployees(), getJournalEntries()]);
+  const [employees, entries, notices] = await Promise.all([getFileEmployees(), getJournalEntries(), getNotices()]);
   if (employees.kind !== "ok") return <FilesNotice kind={employees.kind} />;
   if (entries.kind !== "ok") return <FilesNotice kind={entries.kind} />;
-  return <FilesTabs employees={employees.data} entries={entries.data} />;
+  if (notices.kind !== "ok") return <FilesNotice kind={notices.kind} />;
+  return <FilesMasterlist rows={masterlistRows(employees.data, entries.data, notices.data)} />;
 }

@@ -1,10 +1,12 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { EmployeeFileContent } from "@/app/(workspace)/202-files/employees/[employee-id]/employee-file-content";
 import { NoticeContent } from "@/app/(workspace)/202-files/notices/[notice-id]/notice-content";
+import { forgetListMemory } from "@/components/organisms/list-memory";
 
-const { notFound, getCurrentUser, getFileEmployees, getNotices, getNotice, getNoticeHistory, getJournalEntries } = vi.hoisted(() => ({
+const { notFound, redirect, getCurrentUser, getFileEmployees, getNotices, getNotice, getNoticeHistory, getJournalEntries } = vi.hoisted(() => ({
   notFound: vi.fn(() => {
     throw new Error("NEXT_NOT_FOUND");
   }),
@@ -14,8 +16,11 @@ const { notFound, getCurrentUser, getFileEmployees, getNotices, getNotice, getNo
   getNotice: vi.fn(),
   getNoticeHistory: vi.fn(),
   getJournalEntries: vi.fn(),
+  redirect: vi.fn((to: string) => {
+    throw new Error(`REDIRECT ${to}`);
+  }),
 }));
-vi.mock("next/navigation", () => ({ notFound }));
+vi.mock("next/navigation", async () => ({ notFound, redirect, ...(await import("../utils/search-params")) }));
 vi.mock("@/features/auth/services/current-user", () => ({ getCurrentUser }));
 vi.mock("@/features/employee-files/services/file-reader", () => ({
   getFileEmployees,
@@ -79,6 +84,9 @@ const notice = (employeeId = EMPLOYEE) => ({
 });
 
 beforeEach(() => {
+  window.history.replaceState(null, "", "/");
+  forgetListMemory();
+  redirect.mockClear();
   for (const mock of [getCurrentUser, getFileEmployees, getNotices, getNotice, getNoticeHistory, getJournalEntries]) mock.mockReset();
   getFileEmployees.mockResolvedValue({ kind: "ok", data: [person] });
   getNotices.mockResolvedValue({ kind: "ok", data: [notice()] });
@@ -89,44 +97,103 @@ beforeEach(() => {
 
 const employeeParams = Promise.resolve({ "employee-id": EMPLOYEE });
 const noticeParams = Promise.resolve({ "notice-id": NOTICE });
+const DIALOG_URL = `/202-files/employees/${EMPLOYEE}?tab=nte&notice=${NOTICE}`;
+
+/** The page with the notice in its address, as a row link or a redirect writes it. */
+async function openNotice() {
+  window.history.replaceState(null, "", `?tab=nte&notice=${NOTICE}`);
+  render(<>{await EmployeeFileContent({ params: employeeParams, searchParams: Promise.resolve({ notice: NOTICE }) })}</>);
+}
+
+const open = async () => render(<>{await EmployeeFileContent({ params: employeeParams, searchParams: Promise.resolve({}) })}</>);
+const addLinks = () => screen.queryAllByRole("link", { name: /^Add (Journal Entry|NTE)$/ });
+const terms = () => screen.getAllByRole("term").map((term) => term.textContent);
 
 describe("EmployeeFileContent", () => {
-  it("gives HR the notices, the journal, and both forms of the employee", async () => {
+  it("shows HR who the file is about, the journal first, and the button of the open tab", async () => {
     getCurrentUser.mockResolvedValue(account("ADMIN"));
-    render(<>{await EmployeeFileContent({ params: employeeParams })}</>);
+    getFileEmployees.mockResolvedValue({ kind: "ok", data: [{ ...person, position: "Product Designer", managerName: "Angela Reyes" }] });
+    await open();
+    const user = userEvent.setup();
 
-    expect(screen.getByRole("heading", { name: "Juan Cruz" })).toBeVisible();
-    expect(screen.getByRole("link", { name: "Unapproved overtime" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Save Draft" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Add Entry" })).toBeVisible();
+    expect(screen.getByRole("heading", { level: 1, name: "Employee 202 Files" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Back to 202 Files" })).toHaveAttribute("href", "/202-files");
+    expect(terms()).toEqual(["Employee", "Department", "Position", "Assigned Manager"]);
+    expect(screen.getAllByRole("definition").map((cell) => cell.textContent)).toEqual(["Juan Cruz", "Engineering", "Product Designer", "Angela Reyes"]);
+    expect(screen.getByRole("tab", { name: "Journal Entries" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("link", { name: "Add Journal Entry" })).toHaveAttribute("href", `/202-files/employees/${EMPLOYEE}/journal-entries/new`);
     expect(getNotices).toHaveBeenCalledWith(EMPLOYEE);
     expect(getJournalEntries).toHaveBeenCalledWith(EMPLOYEE);
+
+    await user.click(screen.getByRole("tab", { name: "NTE Files" }));
+
+    expect(window.location.search).toBe("?tab=nte");
+    expect(screen.getByRole("link", { name: "Add NTE" })).toHaveAttribute("href", `/202-files/employees/${EMPLOYEE}/notices/new`);
+    expect(screen.getByRole("link", { name: "Unapproved overtime" })).toHaveAttribute("href", `?tab=nte&notice=${NOTICE}`);
   });
 
-  it("gives a manager the record to read, with no form", async () => {
-    getCurrentUser.mockResolvedValue(account("MANAGER"));
-    render(<>{await EmployeeFileContent({ params: employeeParams })}</>);
+  it("opens on the tab that the address names", async () => {
+    window.history.replaceState(null, "", "?tab=nte");
+    getCurrentUser.mockResolvedValue(account("ADMIN"));
+    await open();
 
-    expect(screen.getByRole("link", { name: "Unapproved overtime" })).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Save Draft" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Add Entry" })).toBeNull();
+    expect(screen.getByRole("tab", { name: "NTE Files" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getAllByRole("columnheader").map((cell) => cell.textContent?.trim())).toEqual([
+      "Notice",
+      "Category",
+      "Explanation Deadline",
+      "Issued",
+      "Status",
+    ]);
+    expect(screen.getByRole("row", { name: /Unapproved overtime/ })).toHaveTextContent("Dec 1, 2026");
+  });
+
+  it("gives a manager the record to read, with no button to add", async () => {
+    getCurrentUser.mockResolvedValue(account("MANAGER"));
+    await open();
+
+    expect(addLinks()).toHaveLength(0);
+    await userEvent.setup().click(screen.getByRole("tab", { name: "NTE Files" }));
+    expect(addLinks()).toHaveLength(0);
+  });
+
+  it("says once what the save before it did", async () => {
+    getCurrentUser.mockResolvedValue(account("ADMIN"));
+    const found = await EmployeeFileContent({ params: employeeParams, searchParams: Promise.resolve({ saved: "entry" }) });
+
+    expect(JSON.stringify(found)).toContain("The journal entry has been successfully added.");
   });
 
   it("answers not found for an employee outside the masterlist", async () => {
     getCurrentUser.mockResolvedValue(account("MANAGER"));
     getFileEmployees.mockResolvedValue({ kind: "ok", data: [] });
 
-    await expect(EmployeeFileContent({ params: employeeParams })).rejects.toThrow("NEXT_NOT_FOUND");
+    await expect(EmployeeFileContent({ params: employeeParams, searchParams: Promise.resolve({}) })).rejects.toThrow("NEXT_NOT_FOUND");
   });
 });
 
 describe("HR as the subject", () => {
-  it("gives HR their own file to read, with no form", async () => {
+  it("gives HR their own file to read, with no button to add", async () => {
     getCurrentUser.mockResolvedValue(account("ADMIN", "ITI-003"));
-    render(<>{await EmployeeFileContent({ params: employeeParams })}</>);
+    await open();
 
-    expect(screen.queryByRole("button", { name: "Save Draft" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Add Entry" })).toBeNull();
+    expect(addLinks()).toHaveLength(0);
+  });
+
+  it("sends HR from a notice of their own file to the page where they answer it", async () => {
+    window.history.replaceState(null, "", "?tab=nte");
+    getCurrentUser.mockResolvedValue(account("ADMIN", "ITI-003"));
+    await open();
+
+    expect(screen.getByRole("link", { name: "Unapproved overtime" })).toHaveAttribute("href", `/202-files/notices/${NOTICE}`);
+  });
+
+  it("opens no dialog over their own file", async () => {
+    getCurrentUser.mockResolvedValue(account("ADMIN", "ITI-003"));
+    await openNotice();
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(getNotice).not.toHaveBeenCalled();
   });
 
   it("lets HR answer a notice about themselves, with no HR action", async () => {
@@ -134,26 +201,49 @@ describe("HR as the subject", () => {
     render(<>{await NoticeContent({ params: noticeParams })}</>);
 
     expect(screen.getByRole("button", { name: "Submit Explanation" })).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Close Notice" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Close|Cancel|Issue/ })).toBeNull();
+    expect(redirect).not.toHaveBeenCalled();
+  });
+});
+
+describe("the notice over the file", () => {
+  it("opens for HR with the actions, the issuer, and the history", async () => {
+    getCurrentUser.mockResolvedValue(account("ADMIN"));
+    getFileEmployees.mockResolvedValue({ kind: "ok", data: [person, { ...person, employeeId: MANAGER, code: "ITI-002", firstName: "Angela", lastName: "Reyes" }] });
+    getNotice.mockResolvedValue({ kind: "ok", data: { ...notice(), issuedBy: MANAGER } });
+    await openNotice();
+
+    const dialog = within(screen.getByRole("dialog", { name: "Unapproved overtime" }));
+    expect(dialog.getByText("Angela Reyes")).toBeVisible();
+    expect(dialog.getByRole("button", { name: "Cancel NTE" })).toBeVisible();
+    expect(getNoticeHistory).toHaveBeenCalledWith(NOTICE);
+  });
+
+  it("opens for a manager to read, with no history read", async () => {
+    getCurrentUser.mockResolvedValue(account("MANAGER"));
+    await openNotice();
+
+    const dialog = within(screen.getByRole("dialog", { name: "Unapproved overtime" }));
+    expect(dialog.queryByRole("button", { name: "Cancel NTE" })).toBeNull();
+    expect(getNoticeHistory).not.toHaveBeenCalled();
+  });
+
+  // A pasted address must not show one person's notice over the facts of another.
+  it("ignores a notice of another employee", async () => {
+    getCurrentUser.mockResolvedValue(account("ADMIN"));
+    getNotice.mockResolvedValue({ kind: "ok", data: notice(MANAGER) });
+    await openNotice();
+
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(getNoticeHistory).not.toHaveBeenCalled();
   });
 });
 
 describe("NoticeContent", () => {
-  it("gives HR the actions and the history", async () => {
-    getCurrentUser.mockResolvedValue(account("ADMIN"));
-    render(<>{await NoticeContent({ params: noticeParams })}</>);
+  it.each(["ADMIN", "MANAGER"] as const)("sends %s from a notice of another person to the dialog over the file", async (role) => {
+    getCurrentUser.mockResolvedValue(account(role));
 
-    expect(screen.getByRole("button", { name: "Close Notice" })).toBeVisible();
-    expect(getNoticeHistory).toHaveBeenCalledWith(NOTICE);
-  });
-
-  it("gives a manager the notice of a team member to read only", async () => {
-    getCurrentUser.mockResolvedValue(account("MANAGER"));
-    render(<>{await NoticeContent({ params: noticeParams })}</>);
-
-    expect(screen.queryByRole("button")).toBeNull();
-    expect(getNoticeHistory).not.toHaveBeenCalled();
+    await expect(NoticeContent({ params: noticeParams })).rejects.toThrow(`REDIRECT ${DIALOG_URL}`);
   });
 
   it("lets a manager answer a notice about themselves", async () => {

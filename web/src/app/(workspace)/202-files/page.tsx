@@ -11,7 +11,7 @@ export const metadata: Metadata = { title };
 
 export default function EmployeeFilesPage() {
   return (
-    <ListingPageTemplate title={title} description="Journal entries and notices to explain.">
+    <ListingPageTemplate title={title} description="Confidential employee documentation, journals, and NTE records.">
       <Suspense
         fallback={
           <p role="status" className="text-pms-body text-muted-foreground">
