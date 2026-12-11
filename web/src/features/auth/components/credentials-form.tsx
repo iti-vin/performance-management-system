@@ -1,10 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useId } from "react";
 import { CircleAlert } from "lucide-react";
+import { Controller } from "react-hook-form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Field,
   FieldError,
@@ -13,6 +16,7 @@ import {
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { forgetListMemory } from "@/components/organisms/list-memory";
+import { AUTH_BUTTON_CLASS, AUTH_INPUT_CLASS, AUTH_LINK_CLASS } from "@/constants/auth-visual";
 import { PasswordInput } from "@/features/auth/components/password-input";
 import { useCredentialsForm } from "@/features/auth/hooks/use-credentials-form";
 import { leaveSignedInDocument } from "@/utils/signed-in-document";
@@ -28,6 +32,7 @@ function buttonText(isSubmitting: boolean, lockSecondsLeft: number): string {
 export function CredentialsForm() {
   const id = useId();
   const {
+    control,
     isSubmitting,
     lockSecondsLeft,
     lockNotice,
@@ -47,7 +52,6 @@ export function CredentialsForm() {
   return (
     <form
       method="post"
-      autoComplete="off"
       noValidate
       onSubmit={submit}
       className="grid gap-6"
@@ -58,7 +62,8 @@ export function CredentialsForm() {
           <Input
             {...fields.identifier}
             id={`${id}-identifier`}
-            autoComplete="off"
+            autoComplete="username"
+            placeholder="Enter username"
             required
             readOnly={isSubmitting}
             aria-invalid={isIdentifierInvalid}
@@ -69,7 +74,7 @@ export function CredentialsForm() {
                   ? `${id}-password-error`
                   : undefined
             }
-            className="min-h-pms-touch"
+            className={AUTH_INPUT_CLASS}
           />
           <FieldError
             id={`${id}-identifier-error`}
@@ -82,7 +87,8 @@ export function CredentialsForm() {
             visibilityLabel="password"
             {...fields.password}
             id={`${id}-password`}
-            autoComplete="off"
+            autoComplete="current-password"
+            placeholder="Enter your password"
             required
             readOnly={isSubmitting}
             aria-invalid={Boolean(errors.password)}
@@ -90,6 +96,23 @@ export function CredentialsForm() {
           />
           <FieldError id={`${id}-password-error`} errors={[errors.password]} />
         </Field>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Controller
+            control={control}
+            name="rememberMe"
+            render={({ field }) => (
+              <Field orientation="horizontal" className="w-auto gap-2.5">
+                <Checkbox id={`${id}-remember`} checked={field.value} onCheckedChange={field.onChange} />
+                <FieldLabel htmlFor={`${id}-remember`} className="font-normal text-muted-foreground">
+                  Remember me
+                </FieldLabel>
+              </Field>
+            )}
+          />
+          <Link href="/forgot-password" className={AUTH_LINK_CLASS}>
+            Forgot password?
+          </Link>
+        </div>
       </FieldGroup>
       {errors.root?.message && (
         <Alert variant="destructive">
@@ -104,7 +127,7 @@ export function CredentialsForm() {
       <Button
         type="submit"
         disabled={isSubmitting || lockSecondsLeft > 0}
-        className="min-h-pms-touch w-full tabular-nums"
+        className={`mt-6 ${AUTH_BUTTON_CLASS}`}
       >
         {isSubmitting && <Spinner aria-hidden="true" role="presentation" />}
         {buttonText(isSubmitting, lockSecondsLeft)}

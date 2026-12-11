@@ -13,7 +13,7 @@ const SERVER_ID = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
 const TEMPLATE: KpiGoalTemplate = {
   name: "Engineering Manager Goals",
   position: "12",
-  description: "",
+  description: "Targets of the position",
   indicators: [
     {
       id: SERVER_ID,
@@ -26,6 +26,8 @@ const TEMPLATE: KpiGoalTemplate = {
       scoreMet: "5",
       scoreBelow: "2",
       matrix: noMatrix(),
+      borders: ["81", "90", "99", "108"],
+      isOtherScoring: false,
     },
   ],
 };
@@ -45,7 +47,7 @@ function renderEditor(props: Partial<Parameters<typeof KpiGoalTemplateEditor>[0]
 }
 
 const unit = () => screen.getByRole("combobox", { name: /measurement unit/i });
-const direction = () => screen.getByRole("combobox", { name: /achievement direction/i });
+const direction = () => screen.getByRole("radio", { name: "Higher" });
 
 describe("the details page", () => {
   it("shows the template read-only with the header actions it is given", () => {
@@ -71,7 +73,7 @@ describe("editing a draft", () => {
     expect(screen.getByRole("button", { name: "Publish Template" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Update Template" })).toBeNull();
     expect(unit().hasAttribute("disabled")).toBe(false);
-    expect(direction().hasAttribute("disabled")).toBe(false);
+    expect(direction()).not.toHaveAttribute("aria-disabled", "true");
   });
 });
 
@@ -88,9 +90,9 @@ describe("editing a published template", () => {
     renderEditor({ status: "published" });
 
     expect(unit().hasAttribute("disabled")).toBe(true);
-    expect(direction().hasAttribute("disabled")).toBe(true);
-    expect((screen.getByLabelText("Target Value") as HTMLInputElement).disabled).toBe(false);
-    expect((screen.getByLabelText("Weight (%)") as HTMLInputElement).disabled).toBe(false);
+    expect(direction()).toHaveAttribute("aria-disabled", "true");
+    expect((screen.getByLabelText(/^Target Value/) as HTMLInputElement).disabled).toBe(false);
+    expect((screen.getByLabelText(/^Weight/) as HTMLInputElement).disabled).toBe(false);
   });
 
   it("leaves the unit and direction of a new indicator open", async () => {
@@ -127,5 +129,26 @@ describe("editing a published template", () => {
 
     expect(onSave).not.toHaveBeenCalled();
     expect(screen.getByText(/allocate the remaining 40%/i)).toBeTruthy();
+  });
+});
+
+describe("an indicator scored another way", () => {
+  const OLDER = { ...TEMPLATE, indicators: [{ ...TEMPLATE.indicators[0]!, isOtherScoring: true }] };
+  const WARNING = "This indicator was scored another way. Saving replaces it with these five levels for new review cycles.";
+
+  it("shows the stored scores on the details page", () => {
+    renderEditor({ readOnly: true, initialTemplate: OLDER });
+
+    expect(screen.getByText("Score When Target Is Met")).toBeTruthy();
+    expect(screen.getByText("Score When Target Is Missed")).toBeTruthy();
+    expect(screen.queryByText("Above Target")).toBeNull();
+    expect(screen.queryByText(WARNING)).toBeNull();
+  });
+
+  it("warns on the edit page before the five levels replace it", () => {
+    renderEditor({ status: "published", initialTemplate: OLDER });
+
+    expect(screen.getByRole("note")).toHaveTextContent(WARNING);
+    expect(screen.getByText("Above Target")).toBeTruthy();
   });
 });

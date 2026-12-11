@@ -1,16 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { refreshAccessToken } from "@/features/auth/services/refresh-session";
-import {
-  SESSION_MAX_AGE_SECONDS,
-  sessionCookieOptions,
-} from "@/features/auth/services/session-cookie";
+import { sessionCookieOptions } from "@/features/auth/services/session-cookie";
 import { needsRefresh } from "@/features/auth/services/session-guard";
 
 const NOW = 1_800_000_000;
 
-function tokenExpiringIn(seconds: number) {
-  const payload = btoa(JSON.stringify({ sub: "1", exp: NOW + seconds }))
+function tokenExpiringIn(seconds: number, claims: object = {}) {
+  const payload = btoa(JSON.stringify({ sub: "1", exp: NOW + seconds, ...claims }))
     .replace(/\+/g, "-")
     .replace(/\//g, "_")
     .replace(/=+$/, "");
@@ -23,6 +20,10 @@ describe("needsRefresh", () => {
     expect(needsRefresh(tokenExpiringIn(1), NOW)).toBe(true);
   });
 
+  it("is false for a remembered session, which is never renewed", () => {
+    expect(needsRefresh(tokenExpiringIn(600, { rem: true }), NOW)).toBe(false);
+  });
+
   it("is false for a fresh token, an expired token, and no token", () => {
     expect(needsRefresh(tokenExpiringIn(601), NOW)).toBe(false);
     expect(needsRefresh(tokenExpiringIn(0), NOW)).toBe(false);
@@ -32,14 +33,16 @@ describe("needsRefresh", () => {
 });
 
 describe("sessionCookieOptions", () => {
-  it("is httpOnly and caps the lifetime", () => {
-    expect(sessionCookieOptions(3600)).toMatchObject({
-      httpOnly: true,
-      sameSite: "lax",
-      path: "/",
-      maxAge: 3600,
-    });
-    expect(sessionCookieOptions(999_999).maxAge).toBe(SESSION_MAX_AGE_SECONDS);
+  it("is httpOnly, and ends with the browser for a session that is not remembered", () => {
+    const options = sessionCookieOptions();
+
+    expect(options).toMatchObject({ httpOnly: true, sameSite: "lax", path: "/" });
+    expect(options).not.toHaveProperty("maxAge");
+  });
+
+  it("stays for the time of a remembered session, at most seven days", () => {
+    expect(sessionCookieOptions(3600)).toMatchObject({ httpOnly: true, maxAge: 3600 });
+    expect(sessionCookieOptions(999_999).maxAge).toBe(7 * 24 * 60 * 60);
   });
 });
 

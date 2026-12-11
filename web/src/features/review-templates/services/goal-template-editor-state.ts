@@ -8,6 +8,7 @@ import {
   noMatrix,
   type IndicatorMatrix,
 } from "@/features/review-templates/services/indicator-matrix";
+import { bordersOfMatrix, defaultBorders } from "@/features/review-templates/services/scoring-tiers";
 
 type Detail = GoalTemplateDetailResponseDto;
 type DetailIndicator = Detail["indicators"][number];
@@ -74,6 +75,8 @@ function matrixOf(detail: Detail, indicator: DetailIndicator): IndicatorMatrix {
 }
 
 function indicatorOf(detail: Detail, indicator: DetailIndicator): Indicator {
+  const matrix = matrixOf(detail, indicator);
+  const borders = bordersOfMatrix(indicator.direction, matrix);
   return {
     id: indicator.indicatorId,
     name: indicator.name,
@@ -84,7 +87,9 @@ function indicatorOf(detail: Detail, indicator: DetailIndicator): Indicator {
     weight: text(indicator.weight),
     scoreMet: text(indicator.scoreTargetMet),
     scoreBelow: text(indicator.scoreBelowTarget),
-    matrix: matrixOf(detail, indicator),
+    matrix,
+    borders: borders ?? defaultBorders(indicator.direction, Number(indicator.target ?? 0)),
+    isOtherScoring: borders === null,
   };
 }
 

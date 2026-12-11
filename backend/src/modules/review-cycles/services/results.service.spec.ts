@@ -441,6 +441,17 @@ describe('ResultsService', () => {
       expect(detail.behavioral?.feedback).toEqual([{ perspective: 'self', evaluatorName: 'Ana Reyes', prompt: 'Strengths', text: 'Steady.' }]);
     });
 
+    it('keeps the indicators in the order of the builder', async () => {
+      db.indicators.rows.find((row) => row.indicatorId === SPRINT)!.sortOrder = 1;
+      db.indicators.rows.find((row) => row.indicatorId === DEFECTS)!.sortOrder = 0;
+      await finalize();
+      await release();
+
+      const detail = await service.get('ana', P_ANA);
+
+      expect(detail.goals?.indicators.map((row) => row.name)).toEqual(['Defects', 'Sprint']);
+    });
+
     it('lists the results of one cycle for an administrator of its company only', async () => {
       await finalize();
 

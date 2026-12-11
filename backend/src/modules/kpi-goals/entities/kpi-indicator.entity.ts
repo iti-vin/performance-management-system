@@ -75,6 +75,10 @@ export class KpiIndicator {
   @Column({ name: 'use_for_scoring', type: 'boolean', default: false })
   useForScoring: boolean;
 
+  @ApiProperty({ nullable: true, description: 'Place in the builder, from 0.' })
+  @Column({ name: 'sort_order', type: 'integer', nullable: true })
+  sortOrder: number | null;
+
   @ApiProperty({ isArray: true })
   @OneToMany(() => KpiIndicatorScale, (scale) => scale.indicatorId)
   scales: KpiIndicatorScale[];

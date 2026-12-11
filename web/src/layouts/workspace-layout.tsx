@@ -6,6 +6,7 @@ import { startTransition, useEffect, useState } from "react";
 import { useStore } from "zustand";
 import { Button } from "@/components/ui/button";
 import { markWorkspaceShown } from "@/utils/signed-in-document";
+import { useSignInSplash } from "@/stores/sign-in-splash";
 import {
   Popover,
   PopoverContent,
@@ -60,7 +61,10 @@ export function WorkspaceLayout({
   firstName,
   isLoading = false,
 }: WorkspaceLayoutProps) {
-  useEffect(() => markWorkspaceShown(), []);
+  useEffect(() => {
+    markWorkspaceShown();
+    useSignInSplash.getState().workspaceReady();
+  }, []);
   const isMobile = useIsMobile();
   const [store] = useState(createWorkspaceStore);
   const isSidebarOpen = useStore(store, (state) => state.isSidebarOpen);

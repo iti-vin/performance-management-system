@@ -28,9 +28,8 @@ import { Notification } from '../entities/notification.entity.js';
 import { NteNotice } from '../entities/nte-notice.entity.js';
 import { NteReadReceipt } from '../entities/nte-read-receipt.entity.js';
 import { employeeNamesOf, HR_ONLY, hrActorOf, scopeOf, type FileScope as Scope, type ScopeReaders } from './file-scope.js';
+import { isReadableByHr, isVisibleTo, SUBJECT_STATUSES } from './notice-readers.js';
 
-/** What an employee or a manager may see: never a draft, never a cancelled notice (PRD 11.3). */
-const SUBJECT_STATUSES: readonly NteStatus[] = ['issued', 'responded', 'closed'];
 const ACTIVE_STATUSES: readonly NteStatus[] = ['issued', 'responded'];
 const NOT_FOUND = 'Notice to explain not found.';
 /** HR never acts on a notice about themselves: another HR administrator does. */
@@ -110,8 +109,8 @@ export class NteNoticesService {
     const scope = await this.scopeOf(userId);
     const where = { company: scope.company, ...(filter.employeeId ? { employeeId: filter.employeeId } : {}) };
     const rows = await this.notices.find({ where, order: { createdAt: 'DESC' } });
-    if (scope.isAdmin) return rows.filter((row) => this.isReadableByHr(scope, row));
-    return rows.filter((row) => this.isVisibleTo(scope, row)).map(forSubject);
+    if (scope.isAdmin) return rows.filter((row) => isReadableByHr(scope, row));
+    return rows.filter((row) => isVisibleTo(scope, row)).map(forSubject);
   }
 
   async get(userId: string, noticeId: string): Promise<NteNotice | NoticeForSubject> {
@@ -119,10 +118,10 @@ export class NteNoticesService {
     const notice = await this.notices.findOne({ where: { noticeId, company: scope.company } });
     if (!notice) throw new NotFoundException(NOT_FOUND);
     if (scope.isAdmin) {
-      if (!this.isReadableByHr(scope, notice)) throw new NotFoundException(NOT_FOUND);
+      if (!isReadableByHr(scope, notice)) throw new NotFoundException(NOT_FOUND);
       return notice;
     }
-    if (!this.isVisibleTo(scope, notice)) throw new NotFoundException(NOT_FOUND);
+    if (!isVisibleTo(scope, notice)) throw new NotFoundException(NOT_FOUND);
     return forSubject(notice);
   }
 
@@ -246,16 +245,6 @@ export class NteNoticesService {
 
   private scopeOf(userId: string): Promise<Scope> {
     return scopeOf(this.readers, userId);
-  }
-
-  /** HR reads every notice of the company, except a draft or a cancelled notice about themselves. */
-  private isReadableByHr(scope: Scope, notice: NteNotice): boolean {
-    return notice.employeeId !== scope.actorId || SUBJECT_STATUSES.includes(notice.status);
-  }
-
-  private isVisibleTo(scope: Scope, notice: NteNotice): boolean {
-    if (!SUBJECT_STATUSES.includes(notice.status)) return false;
-    return notice.employeeId === scope.actorId || scope.team.has(notice.employeeId);
   }
 
   /** The employee is an active person of the company, and the deadline is today or later (Doc-003). */

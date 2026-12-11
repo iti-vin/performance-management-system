@@ -51,6 +51,13 @@ class OpenController {
   refresh() {
     return {};
   }
+
+  @Post('password-reset-requests')
+  @HttpCode(202)
+  @RateLimit('password-reset-request')
+  resetRequest() {
+    return {};
+  }
 }
 
 describe('the rate limit of every route', () => {
@@ -134,6 +141,24 @@ describe('the rate limit of every route', () => {
     await statuses(320, () => send('POST', '/auth/login', undefined, { identifier: 'ana' }));
 
     expect((await send('POST', '/auth/login', undefined, { identifier: 'ben' })).status).toBe(200);
+  }, 30_000);
+
+  it('allows 3 reset mails of one address in 15 minutes, in any letter case, and leaves other people alone', async () => {
+    const ask = (email: string) => send('POST', '/auth/password-reset-requests', undefined, { email });
+    const tries = await statuses(4, (index) => ask(index % 2 ? ' ANA@x.co ' : 'ana@x.co'));
+
+    expect(count(tries, 429)).toBe(1);
+    expect((await ask('ben@x.co')).status).toBe(202);
+    vi.setSystemTime(14 * 60_000);
+    expect((await ask('ana@x.co')).status).toBe(429);
+    vi.setSystemTime(15 * 60_000);
+    expect((await ask('ana@x.co')).status).toBe(202);
+  });
+
+  it('shares one cap among everyone who asks for a reset mail, as wide as the login cap', async () => {
+    const tries = await statuses(301, (index) => send('POST', '/auth/password-reset-requests', undefined, { email: `n${index}@x.co` }));
+
+    expect(count(tries, 429)).toBe(1);
   }, 30_000);
 
   it('caps the refresh of tokens by address', async () => {

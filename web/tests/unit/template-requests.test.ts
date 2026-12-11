@@ -19,6 +19,8 @@ const TEMPLATE: KpiGoalTemplate = {
       scoreMet: "5",
       scoreBelow: "3.5",
       matrix: noMatrix(),
+      borders: ["81", "90", "99", "108"],
+      isOtherScoring: true,
     },
   ],
 };
@@ -34,6 +36,20 @@ describe("toSaveGoalTemplateRequest", () => {
       position: "Software Engineer",
     });
     expect(result.data?.indicators[0]).toMatchObject({ scoreBelowTarget: 3.5 });
+  });
+
+  it("sends the five levels as the scale that scores, whatever setup the indicator had before", () => {
+    const [indicator] = toSaveGoalTemplateRequest(TEMPLATE).data!.indicators;
+
+    expect(indicator).toMatchObject({ matrixKind: "scale", matrixTitle: "Scoring criteria", scaleBound: "minimum", useForScoring: true });
+    expect(indicator!.scales.map((row) => [row.lowerBound, row.score])).toEqual([[0, 1], [81, 2], [90, 3], [99, 4], [108, 5]]);
+  });
+
+  it("refuses levels out of order instead of sending them", () => {
+    const [first] = TEMPLATE.indicators;
+    const broken = { ...TEMPLATE, indicators: [{ ...first!, borders: ["90", "80", "99", "108"] as [string, string, string, string] }] };
+
+    expect(toSaveGoalTemplateRequest(broken).success).toBe(false);
   });
 
   it("reports a missing name instead of sending the draft", () => {

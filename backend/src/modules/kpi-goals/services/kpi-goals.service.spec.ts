@@ -213,7 +213,7 @@ describe("KpiGoalsService writes", () => {
     });
 
     await expect(
-      service.update(TEMPLATE_ID, { name: "Renamed", position: "Software Engineer", indicators: [indicator()] }, "user-1"),
+      service.update(TEMPLATE_ID, { name: "Renamed", description: "Targets", position: "Software Engineer", indicators: [indicator()] }, "user-1"),
     ).rejects.toThrow(ConflictException);
 
     expect(manager.save).not.toHaveBeenCalled();
@@ -309,7 +309,7 @@ describe("KpiGoalsService writes", () => {
       .mockResolvedValueOnce({ versionId: VERSION_ID });
     manager.query.mockResolvedValueOnce([]);
 
-    await service.update(TEMPLATE_ID, { name: "Renamed", position: "Retired Role", indicators: [indicator()] }, "user-1");
+    await service.update(TEMPLATE_ID, { name: "Renamed", description: "Targets", position: "Retired Role", indicators: [indicator()] }, "user-1");
 
     expect(manager.query).not.toHaveBeenCalledWith(expect.stringContaining("pms.employees"), expect.anything());
     expect(manager.save).toHaveBeenCalled();
@@ -322,7 +322,7 @@ describe("KpiGoalsService writes", () => {
     manager.query.mockResolvedValueOnce([]);
 
     await expect(
-      service.update(TEMPLATE_ID, { name: "Renamed", position: "Unknown", indicators: [indicator()] }, "user-1"),
+      service.update(TEMPLATE_ID, { name: "Renamed", description: "Targets", position: "Unknown", indicators: [indicator()] }, "user-1"),
     ).rejects.toThrow(BadRequestException);
 
     expect(manager.save).not.toHaveBeenCalled();
@@ -507,6 +507,26 @@ describe("KpiGoalsService writes", () => {
     expect(manager.save).not.toHaveBeenCalled();
   });
 
+  describe("the order of the indicators", () => {
+    it("saves the place of each indicator in the list", async () => {
+      await service.create(createDto([indicator({ name: "First" }), indicator({ name: "Second" })]), "user-1");
+
+      const saved = manager.create.mock.calls.filter(([type]) => type === KpiIndicator).map(([, value]) => value);
+      expect(saved).toEqual([
+        expect.objectContaining({ name: "First", sortOrder: 0 }),
+        expect.objectContaining({ name: "Second", sortOrder: 1 }),
+      ]);
+    });
+
+    it("reads the indicators of a template in that order", async () => {
+      repos.versions.findOne.mockResolvedValue({ versionId: "v-1" });
+
+      await service.getById(TEMPLATE_ID, "4");
+
+      expect(repos.indicators.find).toHaveBeenCalledWith({ where: { versionId: "v-1" }, order: { sortOrder: "ASC" } });
+    });
+  });
+
   describe("indicator matrix", () => {
     const scaleIndicator = (overrides: Partial<IndicatorDto> = {}) =>
       indicator({
@@ -613,6 +633,7 @@ describe("KpiGoalsService writes", () => {
 
       await service.update(TEMPLATE_ID, {
         name: "Renamed",
+        description: "Targets",
         indicators: [indicator()],
       }, "user-1");
 
@@ -666,7 +687,7 @@ describe("KpiGoalsService writes", () => {
       expect(readManager.findOne).toHaveBeenCalledWith(KpiGoalTemplate, { where: { templateId: TEMPLATE_ID, company: COMPANY } });
       expect(repos.versions.findOne).toHaveBeenCalledWith({ where: { templateId: TEMPLATE_ID, version: 1 } });
       expect(tree.version).toBe(old);
-      expect(repos.indicators.find).toHaveBeenCalledWith({ where: { versionId: VERSION_ID } });
+      expect(repos.indicators.find).toHaveBeenCalledWith({ where: { versionId: VERSION_ID }, order: { sortOrder: "ASC" } });
     });
 
     const TODAY = { templateId: TEMPLATE_ID, name: "Today", description: "New", position: "Manager", status: "published", currentVersion: 3 };
@@ -797,7 +818,7 @@ describe("KpiGoalsService writes", () => {
 
       await service.update(
         TEMPLATE_ID,
-        { name: "Renamed", indicators: [OWN_DRAFT, OWN_DRAFT, FOREIGN].map((indicatorId) => indicator({ indicatorId })) },
+        { name: "Renamed", description: "Targets", indicators: [OWN_DRAFT, OWN_DRAFT, FOREIGN].map((indicatorId) => indicator({ indicatorId })) },
         "user-1",
       );
 
@@ -810,7 +831,7 @@ describe("KpiGoalsService writes", () => {
 
   describe("two writers at once (PRD 4.11)", () => {
     it.each([
-      ["an update", () => service.update(TEMPLATE_ID, { name: "N", indicators: [indicator()] }, "user-1")],
+      ["an update", () => service.update(TEMPLATE_ID, { name: "N", description: "Targets", indicators: [indicator()] }, "user-1")],
       ["a publication", () => service.publish(TEMPLATE_ID, "user-1")],
     ])("locks the template row for %s, so the checked content is the stored content", async (_what, act) => {
       manager.findOne.mockResolvedValue(null);

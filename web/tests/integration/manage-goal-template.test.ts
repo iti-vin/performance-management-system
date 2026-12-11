@@ -37,7 +37,7 @@ const LIST = "/reviews/templates/kpi-goal-template";
 const OK = { status: 200, data: {} };
 const BODY = {
   name: "Goals",
-  description: "",
+  description: "Targets of the position",
   position: "Software Engineer",
   indicators: [
     {

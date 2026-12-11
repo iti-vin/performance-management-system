@@ -63,8 +63,9 @@ Deployment targets are not recorded in the repository. `docs/workspace-blueprint
 | Behavioral assessment templates API                                               | Built in the backend. The web page is a placeholder and `behavioral-template-editor.tsx` is not routed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Review cycles, evaluations, position goals components                             | The register (`review-cycles-table.tsx`, `review-cycles-content.tsx`) is wired to `GET /review-cycles`. `/review-cycles/new` is the create wizard and `/review-cycles/[cycle-id]/edit` edits a draft (details, participants, templates, stages, review, with readiness per step). The edit page also launches and cancels. `/review-cycles/[cycle-id]` shows a launched or finished cycle (Overview, Participants, Progress, Results) and cancels a scheduled or active one. The register, Goals of others, and the behavioral templates filter in the browser. `/reviews` lists the review assignments from `GET /reviews`, with tabs, filtered and paged by the server. `/reviews/[assignment-id]` shows one review, saves a draft, and submits it. |
 | KPI accomplishments                                                               | `/goals` lists the KPI reports from `GET /accomplishments`: your own, then those of your team or company. `/goals/[accomplishment-id]` shows one report with its frozen indicators and history; the employee saves and submits it, and the current manager verifies or returns it                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| Placeholder pages                                                                 | `202-files`, `employees`, `my-team`, `pip`, `reports`, `behavioral-assessment-template`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Placeholder pages                                                                 | `202-files`, `employees`, `my-team`, `pip`, `behavioral-assessment-template`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | Dashboard                                                                         | Role views (HR, manager, employee) from GET /dashboards/me                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Reports                                                                           | Ten HR and manager reports from GET /reports, as PDF and CSV made by the web server                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | Database tables                                                                   | 39 tables in schema `pms` (`packages/database/schema/`), none in `public`. Backend entities exist only for accounts, employees, roles, KPI goal templates, and behavioral assessment templates                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 ---
@@ -243,7 +244,7 @@ backend/                                                # @pms/backend: NestJS A
 │   │   ├── env.config.spec.ts
 │   │   └── env.config.ts                               # Zod schema of the environment variables, checked at startup
 │   ├── modules/                                        # One folder per feature module
-│   │   ├── auth/                                       # Routes: login, refresh-token, me
+│   │   ├── auth/                                       # Routes: login, refresh-token, me, password-reset-requests, password-resets
 │   │   │   ├── controllers/
 │   │   │   │   ├── auth.controller.spec.ts
 │   │   │   │   └── auth.controller.ts
@@ -251,13 +252,17 @@ backend/                                                # @pms/backend: NestJS A
 │   │   │   │   ├── current-user-response.dto.ts
 │   │   │   │   ├── login.dto.ts
 │   │   │   │   ├── password-length.spec.ts
+│   │   │   │   ├── password-reset.dto.ts
 │   │   │   │   ├── refresh-token.dto.ts
 │   │   │   │   └── token-response.dto.ts
 │   │   │   ├── entities/
 │   │   │   │   ├── user-role.entity.ts                 # user_role and ADMIN_ROLE_ID
 │   │   │   │   └── user.entity.ts                      # users: credentials, failed login count, lock time
 │   │   │   ├── services/
+│   │   │   │   ├── account-keys.ts                     # Session password version and reset link key, both from the password hash
 │   │   │   │   ├── account-registration.service.ts     # signUp(): no route calls it
+│   │   │   │   ├── password-reset.service.ts           # Reset link: request and use, no table
+│   │   │   │   ├── reset-mail.service.ts               # nodemailer; prints the link only for a localhost site with no mail server
 │   │   │   │   ├── auth.service.spec.ts
 │   │   │   │   └── auth.service.ts                     # Login with lockout, token issue and refresh, current user
 │   │   │   ├── strategies/
@@ -446,7 +451,7 @@ There is no separate repository layer. Services inject TypeORM repositories and 
 
 | Controller                       | Base route               | Guards                                                                         | Routes                                                                                                                                                                                                                                                                                                                            |
 | -------------------------------- | ------------------------ | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AuthController`                 | `/auth`                  | `JwtAuthGuard` on `me` only                                                    | `POST login`, `POST refresh-token`, `GET me`                                                                                                                                                                                                                                                                                      |
+| `AuthController`                 | `/auth`                  | `JwtAuthGuard` on `me` only                                                    | `POST login`, `POST refresh-token`, `GET me`, `POST password-reset-requests`, `POST password-resets`                                                                                                                                                                                                                              |
 | `EmployeesController`            | `/employees`             | `JwtAuthGuard` on the class, `AdminRoleGuard` on `:id`, `create`, `:id/update` | `GET /`, `GET :id`, `POST create`, `POST :id/update`, `GET me/profile`                                                                                                                                                                                                                                                            |
 | `KpiGoalsController`             | `/kpi-goals`             | `JwtAuthGuard` and `AdminRoleGuard` on the class                               | `GET /`, `GET positions`, `GET :id`, `POST create`, `POST :id/update`, `POST :id/versions`, `POST :id/published`                                                                                                                                                                                                                  |
 | `BehavioralAssessmentController` | `/behavioral-assessment` | `JwtAuthGuard` and `AdminRoleGuard` on the class                               | `GET /`, `GET :id`, `POST create`, `POST :id/update`, `POST :id/published`, `POST :id/versions`                                                                                                                                                                                                                                   |
@@ -479,9 +484,13 @@ web/                                                # @pms/web: Next.js app (exp
 │   │   ├── api-client.ts                           # Server-only axios client (http adapter, no redirects)
 │   │   └── api-url.ts                              # Builds a backend URL from PMS_API_BASE_URL, http or https only
 │   ├── app/                                        # Routes only
-│   │   ├── (auth)/                                 # Signed-out pages
+│   │   ├── (auth)/                                 # Auth pages
+│   │   │   ├── forgot-password/
+│   │   │   │   └── page.tsx
 │   │   │   ├── login/
 │   │   │   │   └── page.tsx
+│   │   │   ├── reset-password/
+│   │   │   │   └── page.tsx                        # Opens with or without a session: the link of the reset mail
 │   │   │   └── layout.tsx
 │   │   ├── (workspace)/                            # Signed-in pages
 │   │   │   ├── 202-files/
@@ -546,6 +555,7 @@ web/                                                # @pms/web: Next.js app (exp
 │   ├── components/                                 # Reusable components with no feature knowledge
 │   │   ├── atoms/                                  # Smallest display pieces
 │   │   │   ├── achievement-badge.tsx
+│   │   │   ├── brand-logo.tsx                      # The logo as shapes: the sign in splash and the sidebar
 │   │   │   ├── progress-cell.tsx
 │   │   │   ├── score-bar.tsx
 │   │   │   └── status-badge.tsx
@@ -629,6 +639,7 @@ web/                                                # @pms/web: Next.js app (exp
 │   │       └── tooltip.tsx
 │   ├── constants/                                  # Static values
 │   │   ├── behavioral-template-path.ts
+│   │   ├── brand-logo.ts                           # The shapes of the logo, drawn by components/atoms/brand-logo.tsx
 │   │   ├── domain-labels.ts                        # The only place a domain code becomes words
 │   │   ├── goal-template-path.ts                   # Route of the KPI Goal Templates list
 │   │   ├── review-tones.ts
@@ -642,14 +653,24 @@ web/                                                # @pms/web: Next.js app (exp
 │   │   │   ├── api/
 │   │   │   │   └── auth-requests.ts                # HTTP calls to the /auth routes
 │   │   │   ├── components/
+│   │   │   │   ├── auth-heading.tsx, back-to-login.tsx, form-alert.tsx
+│   │   │   │   ├── auth-showcase.tsx               # The blue panel beside the forms
 │   │   │   │   ├── credentials-form.tsx
-│   │   │   │   └── password-input.tsx
+│   │   │   │   ├── forgot-password-form.tsx
+│   │   │   │   ├── password-input.tsx
+│   │   │   │   ├── reset-password-form.tsx
+│   │   │   │   └── scanner.tsx                     # React Bits Scanner background (its license is in the file)
 │   │   │   ├── hooks/
-│   │   │   │   └── use-credentials-form.ts
+│   │   │   │   ├── use-credentials-form.ts
+│   │   │   │   ├── use-link-token.ts               # Reads the token after # and removes it from the address
+│   │   │   │   └── use-redirect-toast.ts           # Toast with a countdown, then /login
 │   │   │   └── services/
 │   │   │       ├── auth-credentials.ts             # Parses login input
 │   │   │       ├── current-user.ts                 # Reads the current user for the workspace (GET /auth/me)
+│   │   │       ├── password-answer.ts              # What the two password forms show for each status
 │   │   │       ├── refresh-session.ts              # Renews a token near its end
+│   │   │       ├── request-password-reset.ts       # Server action
+│   │   │       ├── reset-password.ts               # Server action: also drops the session cookie
 │   │   │       ├── session-cookie.ts               # Name and options of the pms-session cookie
 │   │   │       ├── session-guard.ts                # Route decisions from the token exp claim
 │   │   │       ├── sign-out.ts
@@ -781,6 +802,7 @@ web/                                                # @pms/web: Next.js app (exp
 │   ├── lib/
 │   │   └── utils.ts                                # Class name helper
 │   ├── stores/
+│   │   ├── sign-in-splash.ts                       # Open and workspace-ready state of the splash after a login (Zustand)
 │   │   └── workspace-store.ts                      # Sidebar open state (Zustand)
 │   ├── styles/                                     # Design tokens
 │   │   ├── colors.css                              # Designer palette: not edited without the designer
@@ -1176,7 +1198,7 @@ sequenceDiagram
   Api->>Db: transaction, lock the user row
   Api->>Api: bcrypt compare (dummy hash for an unknown account)
   Api->>Db: update failed attempts and lock time
-  Api-->>Action: accessToken and expiresIn (3600)
+  Api-->>Action: accessToken and expiresIn (3600, or 604800 with rememberMe)
   Action->>Cookie: set httpOnly, sameSite lax, secure in production
   Action-->>Form: isSuccess true (the token never reaches client code)
   Form->>User: router.replace to / (client navigation)
@@ -1185,6 +1207,8 @@ sequenceDiagram
 The server action only sets the cookie and returns a result. The login form hook (`use-credentials-form.ts`) navigates after a successful login.
 
 Login accepts an email or a username. After 5 failed attempts the account locks for 15 minutes. An unknown account runs the same bcrypt comparison against a fixed dummy hash, so the response time does not reveal whether the account exists.
+
+Password reset needs no table. The mailed link holds a JWT signed with a key made from `JWT_ACCESS_SECRET`, the current password hash, and the login email, so it works one time, expires after 15 minutes, and dies when the address changes. The login email (`pms.users.email`) follows the employee email on an employee update. A reset also ends every session of the account: each access token carries a version of the password, and `JwtStrategy` and the refresh check it (one primary key read for each guarded request).
 
 ### 4.2 Page request
 
@@ -1290,15 +1314,15 @@ Every failed request leaves the API as one envelope, built by the global `ApiExc
 
 ### 4.7 Session lifetime
 
-| Item                     | Value                                                                          | Source                              |
-| ------------------------ | ------------------------------------------------------------------------------ | ----------------------------------- |
-| Login token lifetime     | 3600 seconds                                                                   | `AuthService.issueTokens`           |
-| Refreshed token lifetime | 7200 seconds                                                                   | `AuthService.refreshToken`          |
-| Cookie `maxAge`          | The smaller of `expiresIn` and 7200                                            | `session-cookie.ts`                 |
-| Cookie flags             | `httpOnly`, `sameSite: lax`, `path: /`, `secure` in production                 | `session-cookie.ts`                 |
-| Renewal window           | The last 600 seconds of a still-valid token                                    | `session-guard.ts` (`needsRefresh`) |
-| Renewal point            | `proxy.ts`, because a cookie can be written there and not during a page render | `proxy.ts`                          |
-| Refresh input            | The access token itself. No separate refresh token exists                      | `AuthService.refreshToken`          |
+| Item                     | Value                                                                            | Source                              |
+| ------------------------ | -------------------------------------------------------------------------------- | ----------------------------------- |
+| Login token lifetime     | 3600 seconds, or 7 days with `rememberMe`                                        | `AuthService.issueTokens`           |
+| Refreshed token lifetime | 7200 seconds                                                                     | `AuthService.refreshToken`          |
+| Cookie `maxAge`          | None (ends with the browser), or 7 days for a remembered login                   | `session-cookie.ts`                 |
+| Cookie flags             | `httpOnly`, `sameSite: lax`, `path: /`, `secure` in production                   | `session-cookie.ts`                 |
+| Renewal window           | The last 600 seconds of a still-valid token. A remembered token is never renewed | `session-guard.ts` (`needsRefresh`) |
+| Renewal point            | `proxy.ts`, because a cookie can be written there and not during a page render   | `proxy.ts`                          |
+| Refresh input            | The access token itself. No separate refresh token exists                        | `AuthService.refreshToken`          |
 
 ### 4.8 KPI template lifecycle
 

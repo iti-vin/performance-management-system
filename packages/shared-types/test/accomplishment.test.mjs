@@ -104,6 +104,7 @@ const DETAIL = {
         matrixTitle: null,
         scaleBound: null,
         useForScoring: false,
+        sortOrder: null,
       },
     ],
     scales: [],

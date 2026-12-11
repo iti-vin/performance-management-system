@@ -8,10 +8,11 @@ import {
 } from "@/components/ui/table";
 import { MATRIX_KIND_LABELS } from "@/constants/domain-labels";
 import { BoundaryPreview } from "@/features/review-templates/components/matrix-boundary-preview";
-import { NO_UPPER_LIMIT } from "@/features/review-templates/components/matrix-scale-editor";
 import type { Indicator } from "@/features/review-templates/services/kpi-goal-template-model";
 
-/** The matrix as text, for the builder's preview. */
+const NO_UPPER_LIMIT = "No upper limit";
+
+/** A stored matrix as text: an older scoring setup on the read-only pages. */
 export function MatrixReference({
   indicator,
 }: {

@@ -44,6 +44,7 @@ const indicator = {
   matrixTitle: null,
   scaleBound: null,
   useForScoring: false,
+  sortOrder: null,
 };
 
 test("list item accepts a position name and a count as a string", () => {

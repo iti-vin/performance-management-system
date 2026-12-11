@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { FormPageSkeleton } from "@/components/templates/form-page-template";
+import { KpiEditorSkeleton } from "@/features/review-templates/components/kpi-editor-skeleton";
 import { GoalTemplateEditForm } from "@/features/review-templates/components/goal-template-edit-form";
 import { GoalTemplateNotice } from "@/features/review-templates/components/goal-template-notice";
 import { stateKey } from "@/features/review-templates/services/goal-template-editor-state";
@@ -41,7 +41,7 @@ async function EditKpiGoalTemplate({ params }: EditKpiGoalTemplatePageProps) {
 
 export default function EditKpiGoalTemplatePage(props: EditKpiGoalTemplatePageProps) {
   return (
-    <Suspense fallback={<FormPageSkeleton />}>
+    <Suspense fallback={<KpiEditorSkeleton />}>
       <EditKpiGoalTemplate {...props} />
     </Suspense>
   );

@@ -26,12 +26,8 @@ describe("maxOf", () => {
     expect(maxOf("target", { ...newIndicator("i"), unit: "Count" })).toBeUndefined();
   });
 
-  it("gives the fixed limit of the weight and of the scores, whatever the unit", () => {
-    const indicator = { ...newIndicator("i"), unit: "Count" };
-
-    expect(maxOf("weight", indicator)).toBe(100);
-    expect(maxOf("scoreMet", indicator)).toBe(5);
-    expect(maxOf("scoreBelow", indicator)).toBe(5);
+  it("gives the fixed limit of the weight, whatever the unit", () => {
+    expect(maxOf("weight", { ...newIndicator("i"), unit: "Count" })).toBe(100);
   });
 });
 

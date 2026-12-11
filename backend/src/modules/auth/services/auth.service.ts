@@ -3,17 +3,20 @@ import {
   Injectable,
   UnauthorizedException,
 } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
 import * as bcrypt from "bcryptjs";
 import { InjectRepository } from "@nestjs/typeorm";
 import { DataSource, Repository } from "typeorm";
-import { roleCodeSchema, type CurrentUserDto } from "@pms/shared-types";
+import { REMEMBERED_SESSION_SECONDS, roleCodeSchema, type CurrentUserDto } from "@pms/shared-types";
 
 // Entities
 import { User } from "../entities/user.entity.js";
 import { EmployeeDomain } from "../../employees/entities/employee-domain.entity.js";
 import { UserRole } from "../entities/user-role.entity.js";
 import { LoginLockedException, nextLoginState, UnknownNameLocks } from "./login-lock.js";
+import { passwordVersionOf } from "./account-keys.js";
+import type { JwtPayload } from "../types/jwt-payload.types.js";
 
 // Public dummy hash keeps unknown-account failures on the same bcrypt path.
 const DUMMY_PASSWORD_HASH = "$2b$10$QrE0aGNOnK5bTuVY3sg9xugTU.8fDihC6pXK/mgW.EiwaN56VmHnW";
@@ -33,9 +36,11 @@ export class AuthService {
     private readonly jwt: JwtService,
 
     private readonly dataSource: DataSource,
+
+    private readonly config: ConfigService,
   ) {}
 
-  async login(identifier: string, password: string) {
+  async login(identifier: string, password: string, rememberMe = false) {
     const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier);
 
     const { user, lockedUntil } = await this.dataSource.transaction(async (manager) => {
@@ -65,7 +70,7 @@ export class AuthService {
       throw new UnauthorizedException("Invalid credentials");
     }
 
-    return this.issueTokens(user);
+    return this.issueTokens(user, rememberMe);
   }
 
   /**
@@ -95,7 +100,7 @@ export class AuthService {
   }
 
   async refreshToken(token: string) {
-    let payload: { sub: string; email?: string; username?: string; type: string };
+    let payload: JwtPayload;
     try {
       payload = await this.jwt.verify(token);
     } catch {
@@ -104,34 +109,39 @@ export class AuthService {
     if (payload.type !== "access") {
       throw new UnauthorizedException("Invalid token type");
     }
+    // A remembered session ends seven days after its login. Renewing it would extend it without end.
+    if (payload.rem) {
+      throw new UnauthorizedException("A remembered session is not renewed");
+    }
     const user = await this.users.findOne({ where: { id: payload.sub } });
     if (!user) {
       throw new UnauthorizedException("User not found");
     }
+    if (payload.pv !== this.versionOf(user)) {
+      throw new UnauthorizedException("Invalid or expired access token");
+    }
     return {
-      accessToken: await this.signAccess(user, 7200),
+      accessToken: await this.signAccess(user, { expiresIn: 7200 }),
       expiresIn: 2 * 60 * 60,
     };
   }
 
-  private async issueTokens(user: User) {
-    const accessToken = await this.signAccess(user);
-    return {
-      accessToken,
-      expiresIn: 3600,
-    };
+  private async issueTokens(user: User, rememberMe: boolean) {
+    const expiresIn = rememberMe ? REMEMBERED_SESSION_SECONDS : 3600;
+    const accessToken = await this.signAccess(user, { expiresIn, rememberMe });
+    return { accessToken, expiresIn };
   }
 
-  private async signAccess(user: User, expiresIn?: number) {
-    const payload: Record<string, unknown> = {
-      sub: user.id,
-      type: "access",
-    };
+  private versionOf(user: User) {
+    return passwordVersionOf(this.config.getOrThrow<string>("JWT_ACCESS_SECRET"), user.passwordHash);
+  }
+
+  private async signAccess(user: User, { expiresIn, rememberMe }: { expiresIn: number; rememberMe?: boolean }) {
+    const payload: JwtPayload = { sub: user.id, type: "access", pv: this.versionOf(user) };
     if (user.email) payload.email = user.email;
     if (user.username) payload.username = user.username;
-    return this.jwt.sign(payload, {
-      expiresIn: expiresIn ?? "1h",
-    });
+    if (rememberMe) payload.rem = true;
+    return this.jwt.sign(payload, { expiresIn });
   }
 
 }

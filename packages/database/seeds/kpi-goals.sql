@@ -26,17 +26,17 @@ ON CONFLICT (version_id) DO NOTHING;
 
 INSERT INTO pms.kpi_indicators (
     indicator_id, version_id, name, description, unit, target, direction, weight,
-    score_target_met, score_below_target, matrix_kind, matrix_title, scale_bound, use_for_scoring
+    score_target_met, score_below_target, matrix_kind, matrix_title, scale_bound, use_for_scoring, sort_order
 )
 VALUES
   ('00000000-0000-0000-0000-000000000061',
    '00000000-0000-0000-0000-000000000051',
    'Completed milestones', 'Milestones finished within the cycle', 'Count', 4, 'higher_is_better', 60.00,
-   4, 2, 'scale', 'Milestone thresholds', 'minimum', true),
+   4, 2, 'scale', 'Milestone thresholds', 'minimum', true, 0),
   ('00000000-0000-0000-0000-000000000062',
    '00000000-0000-0000-0000-000000000051',
    'Production defects', 'Defects found in released builds', 'Count', 2, 'lower_is_better', 40.00,
-   4, 2, 'scale', 'Defect thresholds', 'maximum', true)
+   4, 2, 'scale', 'Defect thresholds', 'maximum', true, 1)
 ON CONFLICT (indicator_id) DO NOTHING;
 
 -- Indicator 61 is a minimum scale: each row applies from its minimum to the next. Indicator 62 is a

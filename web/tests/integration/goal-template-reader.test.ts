@@ -148,3 +148,15 @@ describe("getGoalTemplatePositions", () => {
     await expect(getGoalTemplatePositions()).resolves.toEqual({ kind: "forbidden" });
   });
 });
+
+// Description became required for saving. A template saved without one must still open.
+describe("getGoalTemplate for a template saved without a description", () => {
+  it.each([null, ""])("opens it when the description is %j", async (description) => {
+    fetchGoalTemplate.mockResolvedValue({
+      status: 200,
+      data: { template: { ...template, description }, version: null, indicators: [], scales: [], matrixRows: [], matrixColumns: [], matrixCells: [] },
+    });
+
+    await expect(getGoalTemplate(TEMPLATE_ID)).resolves.toMatchObject({ kind: "ok", data: { template: { description } } });
+  });
+});

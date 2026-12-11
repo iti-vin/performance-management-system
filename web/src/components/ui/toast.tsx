@@ -244,16 +244,47 @@ function ToastIcon({ type }: { type: string | undefined }) {
   );
 }
 
+/** What a toast can carry besides its title and description. */
+interface ToastExtra {
+  /** Replaces the icon of the type. */
+  icon?: React.ReactNode;
+  /** Counts down to a redirect, with a bar that fills over the same time. */
+  redirectSeconds?: number;
+}
+
+// Hidden from screen readers: they hear the message once, not a number every second.
+function ToastCountdown({ seconds }: { seconds: number }) {
+  const [left, setLeft] = React.useState(seconds);
+
+  React.useEffect(() => {
+    if (left === 0) return;
+    const timer = window.setTimeout(() => setLeft(left - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [left]);
+
+  if (left === 0) return null;
+  return (
+    <div data-testid="toast-countdown" aria-hidden="true" className="mt-1 border-t pt-2 text-muted-foreground">
+      Redirecting in <span className="font-semibold text-foreground tabular-nums">{left}s</span>...
+      <span
+        className="countdown-bar absolute inset-x-0 bottom-0 h-1 bg-(--pms-feedback-info) group-data-[type=success]/toast:bg-(--pms-feedback-success)"
+        style={{ animationDuration: `${seconds}s` }}
+      />
+    </div>
+  );
+}
+
 function ToastList() {
-  const { toasts } = ToastPrimitive.useToastManager();
+  const { toasts } = ToastPrimitive.useToastManager<ToastExtra>();
 
   return toasts.map((toastItem) => (
     <Toast key={toastItem.id} toast={toastItem}>
       <ToastContent>
-        <ToastIcon type={toastItem.type} />
+        {toastItem.data?.icon ?? <ToastIcon type={toastItem.type} />}
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <ToastTitle />
           <ToastDescription />
+          {toastItem.data?.redirectSeconds ? <ToastCountdown seconds={toastItem.data.redirectSeconds} /> : null}
         </div>
         {toastItem.actionProps && <ToastAction />}
         <ToastClose />

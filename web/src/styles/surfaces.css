@@ -96,3 +96,37 @@
     }
   }
 }
+
+/*
+ * The save and publish notices of templates, as the design tints them. Only these two types: the
+ * shared toast stays as it is. Their tokens take dark ink, the same in both themes, so the words,
+ * the close button, its hover, and its focus ring read on the tint in dark too.
+ */
+[data-slot="toast"][data-type^="template-"] {
+  --foreground: var(--pms-ink-on-tint);
+  --muted-foreground: var(--pms-ink-on-tint);
+  --muted: color-mix(in srgb, var(--pms-ink-on-tint) 8%, transparent);
+  color: var(--pms-ink-on-tint);
+  border-color: transparent;
+}
+
+[data-slot="toast"][data-type="template-published"] {
+  --pms-focus: var(--pms-review-complete-ink);
+  --ring: var(--pms-review-complete-ink);
+  background-color: var(--pms-review-complete-surface);
+}
+
+[data-slot="toast"][data-type="template-draft"] {
+  --pms-focus: var(--pms-review-queued-ink);
+  --ring: var(--pms-review-queued-ink);
+  background-color: var(--pms-review-queued-surface);
+}
+
+/* The larger title and words of the design. */
+[data-slot="toast"][data-type^="template-"] [data-slot="toast-title"] {
+  font-size: var(--text-pms-body);
+}
+
+[data-slot="toast"][data-type^="template-"] [data-slot="toast-description"] {
+  font-size: var(--text-pms-table);
+}

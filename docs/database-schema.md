@@ -89,7 +89,9 @@ Immutable version records: `version_id` UUID PK, `template_id` FK, `version` int
 
 ### 5.3 `kpi_indicators`
 
-Indicator rows belong to a template version: `indicator_id` UUID PK, `version_id` FK, `name`, `description`, `unit`, nonnegative numeric `target`, `direction` (`higher_is_better` / `lower_is_better`), positive `weight` (`numeric(5,2)`), `score_target_met` `numeric(3,2)` 1–5, `score_below_target` `numeric(3,2)` 1–5, `matrix_kind` (`none`, `table`, `scale`; default `none`), nullable `matrix_title` and `scale_bound` (`minimum`, `maximum`), and `use_for_scoring` boolean (default false; true only when the indicator has a scale that sets the score).
+Indicator rows belong to a template version: `indicator_id` UUID PK, `version_id` FK, `name`, `description`, `unit`, nonnegative numeric `target`, `direction` (`higher_is_better` / `lower_is_better`), positive `weight` (`numeric(5,2)`), `score_target_met` `numeric(3,2)` 1–5, `score_below_target` `numeric(3,2)` 1–5, `matrix_kind` (`none`, `table`, `scale`; default `none`), nullable `matrix_title` and `scale_bound` (`minimum`, `maximum`), and `use_for_scoring` boolean (default false; true only when the indicator has a scale that sets the score). The builder of 2026-12-11 saves every indicator as a five-level scale that scores.
+
+A nullable `sort_order` integer keeps the place of the indicator in the builder, from 0. Every save writes it and every read that shows indicators orders by it; a row with no place comes last. Run the migration `2026-12-11-kpi-indicator-sort-order.sql` before the backend that reads the column.
 
 ### 5.4 `kpi_indicator_scales`
 

@@ -69,6 +69,7 @@ const indicator = (indicatorId: string, versionId: string, name: string) => ({
   versionId,
   name,
   description: null,
+  sortOrder: null,
   unit: 'Count',
   // As the driver returns a numeric column.
   target: '2.00',
@@ -688,6 +689,15 @@ describe('AccomplishmentsService', () => {
         kpiTemplateName: 'Engineer goals',
         kpiTemplateVersion: 2,
       });
+    });
+
+    it('lists the indicators in the order of the builder, not in the stored order', async () => {
+      db.indicators.rows.find((row) => row.indicatorId === DEFECTS)!.sortOrder = 1;
+      db.indicators.rows.find((row) => row.indicatorId === SALES)!.sortOrder = 0;
+
+      const detail = await service.get('employee', MINE);
+
+      expect(detail.kpi.indicators.map((row) => row.name)).toEqual(['Sales calls', 'Defects']);
     });
 
     it('shows the owner the indicators of the frozen version, their values, and what they may do', async () => {

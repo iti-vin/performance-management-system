@@ -32,6 +32,19 @@ describe("GoalTemplateSavedNotice", () => {
     expect(screen.getByRole(role)).toHaveAttribute("data-slot", "toast");
   });
 
+  it.each([
+    ["draft", "template-draft", false],
+    ["published", "template-published", true],
+    ["updated", "template-published", true],
+    ["publish_failed", "error", false],
+  ])("tints a %s notice as %s", async (saved, type, hasCheck) => {
+    renderNotice(saved);
+
+    const toast = await waitFor(() => screen.getByRole(type === "error" ? "alert" : "status"));
+    expect(toast).toHaveAttribute("data-type", type);
+    expect(toast.querySelector("[data-notice=check]") !== null).toBe(hasCheck);
+  });
+
   it("takes the flag out of the address, and keeps the other parameters", async () => {
     window.history.replaceState(null, "", "/templates?tab=draft&saved=draft");
 

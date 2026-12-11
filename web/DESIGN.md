@@ -360,7 +360,7 @@ Five tones for status badges, timelines, and charts. They are derived and are no
 
 The tones are the same in dark. The badges are light pastel blocks on a dark canvas. The contrast passes, and the look is a design decision still open (section 9).
 
-In code: `REVIEW_TONE_SURFACE_CLASS`, `REVIEW_TONE_INK_CLASS`, `REVIEW_TONE_ACCENT_CLASS`, and `REVIEW_TONE_ACCENT_COLOR` in `src/constants/review-tones.ts`. `--pms-ink-on-tint` no longer writes badges; the indicator matrix editor still reads it.
+In code: `REVIEW_TONE_SURFACE_CLASS`, `REVIEW_TONE_INK_CLASS`, `REVIEW_TONE_ACCENT_CLASS`, and `REVIEW_TONE_ACCENT_COLOR` in `src/constants/review-tones.ts`. `--pms-ink-on-tint` no longer writes badges; the boundary preview of a stored matrix, the tinted template toasts, and the report loading sheet read it.
 
 ### 2.6 Theme switch (`colors.css`)
 
@@ -530,6 +530,50 @@ One thin scrollbar for every scroll box (`surfaces.css`): a 6 px round thumb in 
 | Deadline pill | The `active` review tone |
 | Entrance | One for the whole board: fade and 8 px rise over `--pms-motion-disclosure`, off for reduced motion |
 
+### Auth pages (2026-12-11)
+
+Login, forgot password, and set new password share `layouts/auth-layout.tsx`, from the SVG designs.
+
+| Part | Rule |
+| --- | --- |
+| Columns | Form and blue panel at 11 to 13 from 1024 px. Below, the form only, and the Scanner is not mounted |
+| Type | Heading `text-pms-auth-title`, panel line `text-pms-auth-headline` |
+| Fields and buttons | 48 px tall (`AUTH_INPUT_CLASS`, `AUTH_BUTTON_CLASS`) |
+| Color | `--pms-auth-*` tokens, for these pages only. Button and link are `#2f74b5`: the design's `#3988d0` is 3.75 to 1 with white. The link is `#7badff` in the dark theme |
+| Background | The React Bits Scanner over `--pms-auth-panel`, with the three `--pms-auth-line*` colors (`constants/auth-visual.ts` holds the same values). It always moves, except for reduced motion, which gives a still frame |
+| Contrast | A faint backing (`--pms-auth-scrim`, 35%) sits under the panel line. The user lowered it from 90%: stronger, it read as a box over the moving lines |
+| Picture | `public/login/floating-dashboard.svg` has its header rounded with the card. The Figma export draws it square, so a new export needs the same fix (a test catches it) |
+| Toast after a password action | The shared toast with `data.icon` and `data.redirectSeconds`: countdown (hidden from screen readers) and `countdown-bar`, then `/login` |
+
+### Sign in splash (2026-12-11)
+
+The one story of the product, once after a successful login (`features/auth/components/sign-in-splash.tsx`). Every other load keeps its skeleton.
+
+| Rule | Value |
+| --- | --- |
+| Story | The HRDotNet Performance logo builds itself (`brand-logo.tsx`, paths in `constants/brand-logo.ts`): the weave sweeps in, five rings pop, the letters rise, the rule draws, "Performance" follows. 1.9 s, phases overlap. CSS alone (`logo-*` utilities), no animation library |
+| Turning icon | The icon (weave and rings) turns once in 2.2 s, rests upright, and turns again while it waits (requested on 2026-12-11). It looks the same every fifth of a turn, so a hand-over at any moment goes on to the next fifth and lands as the sidebar draws it |
+| Hand-over | When 2.2 s have passed and the workspace is on screen, the logo moves onto the sidebar logo (`data-brand-logo`) over `--pms-motion-handoff` (900 ms) with `--ease-pms-glide`, a gentle start and a long landing, while the background fades. Without a sidebar logo on screen: a plain fade. A click or the time limit during the flight does not cut it off |
+| Limits | 5 s at most. A click, or Tab, Enter, Space, or Escape closes it at any time |
+| Reduced motion | The finished logo, still, then a plain fade as soon as the workspace is ready |
+| Color | `--pms-logo-*`: the logo's own colors. The gray is lighter in the dark theme |
+| Access | The logo is hidden from screen readers, which hear "Signing you in" |
+| Exception | Longer than the 400 ms of routine motion, on purpose, and only here |
+
+### Sidebar logo (2026-12-11)
+
+The sidebar draws the logo as shapes (`components/atoms/brand-logo.tsx`), so the icon can turn without the words. Requested by the user for a senior colleague.
+
+| When | Motion |
+| --- | --- |
+| Page load or refresh, and each opening of the phone menu | The icon makes one turn in 2.2 s, as on the loading screen (`logo-turn-once`) |
+| The sidebar opens or closes | The icon turns three fifths of a turn (216 degrees, so it ends looking as it started) and, closing, shrinks into the rail. Same duration and curve as the width: `--pms-motion-sidebar` (400 ms), `--ease-pms-sidebar`. The width was 240 ms before |
+| Right after a login | No turn: the splash lands its own logo there |
+| A move to another page | Nothing: the layout stays |
+| Reduced motion | Nothing turns |
+
+One second was tried for the sidebar and rejected by the user as too slow.
+
 ### Loading states (2026-12-02)
 
 | Rule | Value |
@@ -542,6 +586,31 @@ One thin scrollbar for every scroll box (`surfaces.css`): a 6 px round thumb in 
 | Routes | `reviews/(list)/loading.tsx` and `reviews/[assignment-id]/loading.tsx`, and the `Suspense` fallback of each page. The list lives in the group `(list)` so that its loading state does not cover Results and Templates |
 | Forms and every other page (2026-12-09) | PIP (`enroll`, `[plan-id]`, `planning`, `weeks/new`), 202 Files (the employee file with its Journal and NTE tabs, the journal and notice forms, the notice), Goals, Review Cycles (register, wizard, details), Results, and the template lists each have a skeleton and a `loading.tsx` that shows the same thing as the page fallback. A form skeleton draws its real labels (`FieldSkeleton`) and a block of the real control height, in the boxes that the real form exports; a test keeps the labels equal. A description under a heading is an `InlineSkeleton` (a `span`), because a `p` cannot hold a `div`. A page never says "Loading..." and never stays blank: `tests/unit/loading-states.test.ts` holds it. Constants that a server file and a client file share live in a file with no `use client` (`tests/unit/server-client-constants.test.ts`) |
 | Listings (2026-12-09) | Employees, My Team, 202 Files and PIP each have a skeleton and a `loading.tsx` that shows the same thing as the page fallback (`202-files/(list)` and `pip/(list)` for the same reason as Reviews). The skeleton imports the box classes that its real table exports (`EMPLOYEE_TABLE_LAYOUT`, `TEAM_TABLE_LAYOUT`, `MASTERLIST_LAYOUT`, `STAFF_METRICS_CLASS`). A person column draws an avatar circle and a bar. A filter bar draws each "All ..." word as invisible text, because the real boxes grow with their words. Measured at 1440 px: `docs/handoffs/2026-12-09-listing-skeletons.md` |
+
+### Reports (2026-12-11)
+
+Layout from the designer images: ten cards, a filter dialog, and a PDF viewer dialog on the same page.
+
+| Part | Rule |
+| --- | --- |
+| Catalog | `report-catalog.tsx`: each card is one button. Tile tints in `report-tiles.ts` |
+| Filter dialog | People first, then the three dates (`MM/dd/yyyy`), then the filters of that report. Required marks are red. Errors sit under their field |
+| Viewer | A dialog, never a new page. Title, close, then a PDF toolbar: pages menu, page number, zoom 50 to 300%, fit, rotate, download, print, more (Download CSV, Change filters). Below `md` the toolbar wraps and the file name, fit, and rotate hide |
+| Waiting | A white sheet with gray bars and "Generating your report...". Never a blank dialog |
+| Page | A4 landscape, Helvetica, made on the web server with jsPDF and jspdf-autotable, drawn in the browser with react-pdf |
+| Viewer colors | `--pms-pdf-toolbar`, `--pms-pdf-field`, `--pms-pdf-stage`, `--pms-pdf-text`, `--pms-pdf-rule`, `--pms-pdf-focus` in `colors.css`. Same in both themes, from the supplied image, viewer only. Contrast not recorded. Open: the user and the designer confirm them |
+
+### KPI goal template builder (2026-12-11)
+
+| Part | Rule |
+| --- | --- |
+| Header | Back link, title, then Preview, Save as Draft, Publish Template |
+| Basic information | Card with a blue top edge. Description is required |
+| Indicators | Drag handle, move up and down, duplicate, delete. Direction is two radio cards |
+| Scoring Criteria | Five fixed levels (5 to 1) holding actual results in the unit of the indicator. A shared border shows in both of its levels and is typed in one: levels 5 to 2 each open the number that earns them, and every other box is disabled. Two open boxes for one number read as autofill. Lower is better turns the ranges around. Default borders follow the target until someone changes them |
+| Total weight | In the Performance Indicators card, beside the heading, with its error. Not in the supplied images: weights must total 100 to publish |
+| Older scoring | Read only shows what is stored. Edit mode shows five levels and warns that saving replaces the old scoring for new cycles |
+| Saved notices | Publish: green tint with a check icon. Draft: amber tint, no icon. Toast types `template-published` and `template-draft`, styled in `surfaces.css`; `components/ui/toast.tsx` is unchanged |
 
 ## 7. Icons and media (`media.css`)
 
@@ -566,7 +635,7 @@ Reusable components that carry these tokens, in `src/components/`:
 - The rows per page menu opens beside its box, never over it, with rows of 44 px.
 - `#workspace-content` is `relative`: a hidden label is positioned absolutely, and without a positioned scroller it stretches the document, which then scrolls twice.
 - Below 640 px `DataTable` stacks each row. It states the table roles, and each cell carries its column name, hidden from assistive technology.
-- The sidebar logos are `public/logo/hrdotnet-logo.png` and `hrdotnet-icon.png`: the pixels inside the SVG files, cut to the window that each SVG shows. The SVG files hold a raster image, and the browser scaled it roughly. A vector file from the designer replaces them.
+- The sidebar logo is drawn as shapes (`components/atoms/brand-logo.tsx`, see Sidebar logo). The PNG files in `public/logo/` are no longer used by the sidebar. A vector file from the designer replaces the traced paths.
 - Atoms: `StatusBadge`, `ProgressCell`, `ScoreBar`, `AchievementBadge`.
 - Molecules: `PageHeader`, `MetricCard`, `ListingToolbar`, `FilterBar`, `ListingTabs`, `ListingPagination`, `FormField`, `FormSelect`, `FormSection`, `ErrorSummary`, `DateField`, `EmployeeLookup`, `PersonCell`, `RowActionsMenu`, `Stepper`, `Timeline`, `DefinitionGrid`, `ReasonDialog`, `ConfirmationDialog`, `UnsavedChangesDialog`, `ExportButton`, `ThemeToggle`, `TableCard`, `NoMatches`.
 - Organisms: `DataTable`, `BarChart`, `DonutChart`, `NotificationMenu`, `NotFoundState`, `ErrorState`.
@@ -583,6 +652,11 @@ For the designer:
 4. Provide dark theme values, or approve the derived ones.
 5. Verify every palette value in Figma, and the logo gradient angle.
 6. The guide's `primary`, `on-surface-variant`, `outline`, and many attendance and status colors are under 3 to 1 on white (section 2.8). Decide how they may be used.
+
+For HR (reports print these on an official page):
+
+1. Rating bands: 4.5 and up Outstanding, 4.2 Exceeds Expectations, 3.5 Meets Expectations, below that Needs Improvement. These cut-offs are an assumption, not a stated policy.
+2. "KPI score (%)" is the 1 to 5 KPI component divided by 5. It is not an achievement rate. Confirm the percent, or show it as a score out of 5.
 
 For the team:
 

@@ -1,5 +1,5 @@
-import { DetailPageSkeleton } from "@/components/templates/detail-page-template";
+import { KpiEditorSkeleton } from "@/features/review-templates/components/kpi-editor-skeleton";
 
 export default function Loading() {
-  return <DetailPageSkeleton aside={false} actions={0} />;
+  return <KpiEditorSkeleton />;
 }

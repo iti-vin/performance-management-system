@@ -13,6 +13,14 @@ const envSchema = z.looseObject({
   POSTGRES_PASSWORD: z.string().default(""),
 
   JWT_ACCESS_SECRET: z.string().refine((secret) => secret.trim().length > 0, "Must not be blank"),
+
+  // Password reset mail. All optional: with no SMTP_HOST, a localhost APP_BASE_URL prints the link.
+  APP_BASE_URL: z.string().optional(),
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.string().optional(),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASSWORD: z.string().optional(),
+  SMTP_FROM: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

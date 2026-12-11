@@ -95,14 +95,10 @@ export const saveGoalTemplateRequestSchema = z.object({
     MAX_NAME_LENGTH,
     `Use at most ${MAX_NAME_LENGTH} characters.`,
   ),
-  description: z
-    .string()
-    .trim()
-    .max(
-      MAX_DESCRIPTION_LENGTH,
-      `Use at most ${MAX_DESCRIPTION_LENGTH} characters.`,
-    )
-    .default(""),
+  description: requiredTextSchema.max(
+    MAX_DESCRIPTION_LENGTH,
+    `Use at most ${MAX_DESCRIPTION_LENGTH} characters.`,
+  ),
   position: z.string().trim().min(1).max(120).nullable(),
   indicators: z
     .array(indicatorRequestSchema)

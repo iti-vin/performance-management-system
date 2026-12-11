@@ -30,7 +30,8 @@ export async function proxy(request: NextRequest) {
       response.cookies.set(
         SESSION_COOKIE,
         renewed.accessToken,
-        sessionCookieOptions(renewed.expiresIn),
+        // A renewed session is never a remembered one.
+        sessionCookieOptions(),
       );
     }
   }

@@ -23,7 +23,7 @@ const CYCLE_NOT_FOUND = 'Review cycle not found';
 const LOCK_FOR_WRITE = { mode: 'pessimistic_write' } as const;
 
 /** One saved result with the cycle and the employee that it belongs to. */
-interface Found {
+export interface Found {
   snapshot: EvaluationSnapshot;
   cycle: Cycle;
   employeeId: string;
@@ -54,7 +54,7 @@ const byName = (a: ResultRowDto, b: ResultRowDto) =>
  * released, an HR administrator of the company from finalization on. Nobody reads their own
  * result before its release, an administrator included.
  */
-function canRead(viewer: Viewer, { snapshot, employeeId }: Found, team: ReadonlySet<string>, readers: Readers = UNCHOSEN): boolean {
+export function canRead(viewer: Viewer, { snapshot, employeeId }: Found, team: ReadonlySet<string>, readers: Readers = UNCHOSEN): boolean {
   const isOpened = snapshot.releasedAt !== null && readsAfterRelease({ actorId: viewer.actorId, employeeId, team, readers });
   return isOpened || (viewer.isAdmin && employeeId !== viewer.actorId);
 }

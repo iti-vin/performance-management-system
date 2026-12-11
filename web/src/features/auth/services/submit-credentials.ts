@@ -91,7 +91,7 @@ export async function submitCredentials(
   (await cookies()).set(
     SESSION_COOKIE,
     token.data.accessToken,
-    sessionCookieOptions(token.data.expiresIn),
+    sessionCookieOptions(body.rememberMe ? token.data.expiresIn : undefined),
   );
   return { isSuccess: true, message: "Logged in." };
 }

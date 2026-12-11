@@ -1,18 +1,28 @@
+import { CircleCheckIcon } from "lucide-react";
+
 import { SavedToast } from "@/components/molecules/saved-toast";
 
+// One element for every render, so the toast is not added again.
+const CHECK = (
+  <CircleCheckIcon data-notice="check" aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-(color:--pms-review-complete-ink)" />
+);
+
+/** The design tints a template notice: green once it is published, amber for a draft. */
 const SAVED = {
   draft: {
-    type: "success",
+    type: "template-draft",
     title: "Successfully Saved!",
     description: "The template has been successfully saved as a draft.",
   },
   published: {
-    type: "success",
+    type: "template-published",
+    icon: CHECK,
     title: "Successfully Published!",
     description: "The template has been successfully published.",
   },
   updated: {
-    type: "success",
+    type: "template-published",
+    icon: CHECK,
     title: "Successfully Updated!",
     description: "The template has been successfully updated. Cycles that already use it keep their version.",
   },

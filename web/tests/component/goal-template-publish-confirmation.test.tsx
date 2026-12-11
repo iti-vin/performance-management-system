@@ -51,6 +51,7 @@ function detail(status: "draft" | "published" = "draft"): GoalTemplateDetailResp
         matrixTitle: null,
         scaleBound: null,
         useForScoring: false,
+        sortOrder: null,
       },
     ],
     scales: [],

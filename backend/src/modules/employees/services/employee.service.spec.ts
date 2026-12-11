@@ -18,6 +18,7 @@ import { UpdateEmployeeDto } from "../dtos/update-employee.dto.js";
 import { EmployeeStatus } from "../types/employee-status.enum.js";
 import { User } from "../../auth/entities/user.entity.js";
 import { UserRole } from "../../auth/entities/user-role.entity.js";
+import { AuditEvent } from "../../../common/entities/audit-event.entity.js";
 
 /** An HR administrator of Example Company. */
 const SCOPE = { company: "Example Company" };
@@ -40,15 +41,26 @@ function fieldErrorOf(error: unknown) {
 describe("EmployeeService", () => {
   let service: EmployeeService;
   let repository: Repository<EmployeeDomain>;
-  const users = { findOne: vi.fn(), update: vi.fn() };
+  const users = { findOne: vi.fn(), update: vi.fn(), exists: vi.fn(async (_options: { where: Record<string, unknown> }) => false) };
   const userRoles = { findOne: vi.fn() };
-  /** pms.users inside the create transaction. */
-  const accounts = { exists: vi.fn(async (_options: { where: Record<string, unknown> }) => false), insert: vi.fn() };
+  /** pms.users inside a transaction. */
+  const accounts = {
+    exists: vi.fn(async (_options: { where: Record<string, unknown> }) => false),
+    insert: vi.fn(),
+    update: vi.fn(),
+  };
 
   /** The next id query: the highest id plus one. */
   const nextId = { select: vi.fn().mockReturnThis(), getRawOne: vi.fn() };
   /** The transaction of create: the employee repository plus the queries of a manager assignment. */
-  const createTransaction = { query: vi.fn(), count: vi.fn(), findOne: vi.fn(), getRepository: vi.fn() };
+  const createTransaction = {
+    query: vi.fn(),
+    count: vi.fn(),
+    findOne: vi.fn(),
+    getRepository: vi.fn(),
+    create: vi.fn((_entity: unknown, data: Record<string, unknown>) => data),
+    save: vi.fn(),
+  };
   const mockRepo = () => {
     const repo = {
       create: vi.fn(),
@@ -536,7 +548,7 @@ describe("EmployeeService", () => {
       await service.update(guid, { userType: "MANAGER" }, SCOPE);
 
       expect(users.findOne).toHaveBeenCalledWith({ where: { employeeId: "21" } });
-      expect(users.update).toHaveBeenCalledWith({ id: "9" }, { userRoleId: "2" });
+      expect(accounts.update).toHaveBeenCalledWith({ id: "9" }, { userRoleId: "2" });
       expect(existing).not.toHaveProperty("userType");
     });
 
@@ -604,6 +616,110 @@ describe("EmployeeService", () => {
       expect(where.guid).toMatchObject({ _type: "not", _value: guid });
       expect(where.email).toMatchObject({ _type: "raw", _objectLiteralParameters: { email: " Taken@Example.com " } });
       expect(repository.save).not.toHaveBeenCalled();
+    });
+
+    describe("the login email follows the employee email", () => {
+      const ADMIN_GUID = "22222222-2222-4222-8222-222222222222";
+      const ADMIN = { ...SCOPE, actorGuid: ADMIN_GUID };
+      const account = { id: "9", employeeId: "21", userRoleId: "3", email: "old@example.com", passwordHash: "stored-hash" };
+
+      beforeEach(() => {
+        vi.spyOn(repository, "findOne").mockResolvedValue({
+          id: "21",
+          guid,
+          company: SCOPE.company,
+          email: "old@example.com",
+        } as EmployeeDomain);
+        vi.mocked(repository.exists).mockResolvedValue(false);
+        vi.spyOn(repository, "save").mockImplementation(async (e) => e as unknown as EmployeeDomain);
+        users.findOne.mockResolvedValue(account);
+        users.exists.mockResolvedValue(false);
+        accounts.update.mockResolvedValue(undefined);
+      });
+
+      afterEach(() => {
+        users.findOne.mockReset();
+      });
+
+      it.each([
+        ["that signs in", "stored-hash"],
+        ["that never signs in", "!"],
+      ])("changes both in one transaction for an account %s, and records who did it", async (_kind, passwordHash) => {
+        users.findOne.mockResolvedValue({ ...account, passwordHash });
+
+        await service.update(guid, { email: "new@example.com" }, ADMIN);
+
+        expect(repository.manager.transaction).toHaveBeenCalledTimes(1);
+        expect(accounts.update).toHaveBeenCalledWith({ id: "9" }, { email: "new@example.com" });
+        expect(createTransaction.create).toHaveBeenCalledWith(AuditEvent, {
+          eventId: expect.any(String),
+          reason: null,
+          idempotencyKey: null,
+          entityType: "user_account",
+          entityId: guid,
+          action: "login_email_changed",
+          actorId: ADMIN_GUID,
+          beforeJson: { email: "old@example.com" },
+          afterJson: { email: "new@example.com" },
+        });
+        expect(createTransaction.save).toHaveBeenCalled();
+      });
+
+      it.each([
+        ["is not sent", { firstName: "New" }],
+        ["is sent unchanged", { firstName: "New", email: "old@example.com" }],
+      ])("leaves the account alone when the email %s", async (_case, dto) => {
+        await service.update(guid, dto, ADMIN);
+
+        expect(users.findOne).not.toHaveBeenCalled();
+        expect(accounts.update).not.toHaveBeenCalled();
+        expect(createTransaction.create).not.toHaveBeenCalled();
+      });
+
+      it("refuses an address another account has, before anything is written", async () => {
+        users.exists.mockResolvedValue(true);
+
+        const error = await service
+          .update(guid, { email: "Taken@Example.com", photo: PNG_PHOTO }, ADMIN)
+          .catch((e: unknown) => e);
+
+        expect(error).toBeInstanceOf(ConflictException);
+        expect(fieldErrorOf(error)).toEqual({ field: "email", code: "DUPLICATE", message: "Email is already used by an account" });
+        const [{ where }] = users.exists.mock.calls[0] as [{ where: Record<string, unknown> }];
+        expect(where.id).toMatchObject({ _type: "not", _value: "9" });
+        expect(where.email).toMatchObject({ _type: "raw", _objectLiteralParameters: { email: "Taken@Example.com" } });
+        expect(repository.save).not.toHaveBeenCalled();
+        expect(accounts.update).not.toHaveBeenCalled();
+        expect(fsMock.writeFile).not.toHaveBeenCalled();
+      });
+
+      it("answers the same field error when another account takes the address at the same time", async () => {
+        accounts.update.mockRejectedValue(uniqueViolation("users_email_key"));
+
+        const error = await service.update(guid, { email: "new@example.com" }, ADMIN).catch((e: unknown) => e);
+
+        expect(error).toBeInstanceOf(ConflictException);
+        expect(fieldErrorOf(error)).toEqual({ field: "email", code: "DUPLICATE", message: "Email is already used by an account" });
+      });
+
+      it("records nothing when the login already has the new address", async () => {
+        users.findOne.mockResolvedValue({ ...account, email: "new@example.com" });
+
+        await service.update(guid, { email: "new@example.com" }, ADMIN);
+
+        expect(accounts.update).not.toHaveBeenCalled();
+        expect(createTransaction.create).not.toHaveBeenCalled();
+      });
+
+      it("changes only the employee when there is no account", async () => {
+        users.findOne.mockResolvedValue(null);
+
+        await expect(service.update(guid, { email: "new@example.com" }, ADMIN)).resolves.toMatchObject({
+          email: "new@example.com",
+        });
+        expect(accounts.update).not.toHaveBeenCalled();
+        expect(createTransaction.create).not.toHaveBeenCalled();
+      });
     });
 
     it("should throw NotFoundException when guid does not exist", async () => {
@@ -927,7 +1043,8 @@ describe("EmployeeService", () => {
     it("gives an HR administrator the directory of their own company", async () => {
       signedIn("ADMIN");
 
-      await expect(service.accessScope("9")).resolves.toEqual({ company: "Example Company" });
+      // The guid of the administrator goes into the audit of a login email change.
+      await expect(service.accessScope("9")).resolves.toEqual({ company: "Example Company", actorGuid: self.guid });
       expect(users.findOne).toHaveBeenCalledWith({ where: { id: "9" } });
       expect(repository.findOne).toHaveBeenCalledWith({ where: { id: "5" } });
     });

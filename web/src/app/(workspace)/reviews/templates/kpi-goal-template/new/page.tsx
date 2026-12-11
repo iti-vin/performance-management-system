@@ -9,11 +9,9 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@/components/ui/empty";
-import {
-  FormPageSkeleton,
-  FormPageTemplate,
-} from "@/components/templates/form-page-template";
+import { FormPageTemplate } from "@/components/templates/form-page-template";
 import { GoalTemplateCreateForm } from "@/features/review-templates/components/goal-template-create-form";
+import { KpiEditorSkeleton } from "@/features/review-templates/components/kpi-editor-skeleton";
 import { GoalTemplateNotice } from "@/features/review-templates/components/goal-template-notice";
 import { GOAL_TEMPLATE_PATH } from "@/constants/goal-template-path";
 import { getGoalTemplatePositions } from "@/features/review-templates/services/goal-template-reader";
@@ -72,7 +70,7 @@ async function NewKpiGoalTemplate() {
 
 export default function NewKpiGoalTemplatePage() {
   return (
-    <Suspense fallback={<FormPageSkeleton />}>
+    <Suspense fallback={<KpiEditorSkeleton />}>
       <NewKpiGoalTemplate />
     </Suspense>
   );

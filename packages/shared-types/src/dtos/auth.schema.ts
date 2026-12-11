@@ -16,12 +16,37 @@ const passwordSchema = z
   .min(MIN_PASSWORD_LENGTH)
   .max(MAX_PASSWORD_LENGTH);
 
-/** POST auth/login. `identifier` is an email or a username. */
+/** How long a session lasts when the user ticks "Remember me". The backend signs it, the web keeps it. */
+export const REMEMBERED_SESSION_SECONDS = 7 * 24 * 60 * 60;
+
+/** POST auth/login. `identifier` is an email or a username. `rememberMe` asks for a 7 day session. */
 export const loginRequestSchema = z.object({
   identifier: z.string().trim().min(1).max(254),
   password: passwordSchema,
+  rememberMe: z.boolean().optional(),
 });
 export type LoginRequestDto = z.infer<typeof loginRequestSchema>;
+
+/** POST auth/password-reset-requests. The answer is the same whether or not an account exists. */
+export const passwordResetRequestSchema = z.object({
+  email: z.string().trim().max(254).pipe(z.email()),
+});
+export type PasswordResetRequestDto = z.infer<
+  typeof passwordResetRequestSchema
+>;
+
+/** POST auth/password-resets. `token` comes from the link in the reset mail. */
+export const passwordResetSchema = z
+  .object({
+    token: z.string().min(1).max(4096),
+    password: passwordSchema,
+    confirmPassword: z.string(),
+  })
+  .refine((body) => body.password === body.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "Passwords do not match.",
+  });
+export type PasswordResetDto = z.infer<typeof passwordResetSchema>;
 
 /** POST auth/refresh-token. Works only while the access token has not expired. */
 export const refreshTokenRequestSchema = z.object({

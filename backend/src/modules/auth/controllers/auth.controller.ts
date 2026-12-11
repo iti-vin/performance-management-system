@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Logger, Post, Req, UnauthorizedException, UseGuards } from "@nestjs/common";
 import {
+  ApiAcceptedResponse,
   ApiBadRequestResponse,
   ApiBearerAuth,
   ApiOkResponse,
@@ -10,6 +11,8 @@ import {
 } from "@nestjs/swagger";
 import type { Request } from "express";
 import { AuthService } from "../services/auth.service.js";
+import { PasswordResetService } from "../services/password-reset.service.js";
+import { PasswordResetRequestDto, ResetPasswordDto } from "../dtos/password-reset.dto.js";
 import { LoginLockedException } from "../services/login-lock.js";
 import { LoginDto } from "../dtos/login.dto.js";
 import { RefreshTokenDto } from "../dtos/refresh-token.dto.js";
@@ -24,7 +27,10 @@ import { ApiErrorResponseDto } from "../../../common/dtos/api-response.dto.js";
 export class AuthController {
   private readonly logger = new Logger(AuthController.name);
 
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly passwordReset: PasswordResetService,
+  ) {}
 
   @Post("login")
   @RateLimit("login")
@@ -39,7 +45,7 @@ export class AuthController {
   })
   async login(@Body() dto: LoginDto, @Req() request: Request) {
     try {
-      return await this.auth.login(dto.identifier, dto.password);
+      return await this.auth.login(dto.identifier, dto.password, dto.rememberMe === true);
     } catch (error) {
       if (error instanceof LoginLockedException) {
         request.res?.setHeader("Retry-After", String(error.retryAfterSeconds));
@@ -50,6 +56,29 @@ export class AuthController {
       }
       throw error;
     }
+  }
+
+  @Post("password-reset-requests")
+  @RateLimit("password-reset-request")
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiOperation({ summary: "mail a password reset link, if the address has an account" })
+  @ApiAcceptedResponse({ description: "The same answer for every address" })
+  @ApiBadRequestResponse({ description: "Bad Request", type: ApiErrorResponseDto })
+  @ApiTooManyRequestsResponse({ description: "Too many requests", type: ApiErrorResponseDto })
+  async requestPasswordReset(@Body() dto: PasswordResetRequestDto) {
+    await this.passwordReset.request(dto.email);
+    return { message: "If that email has an account, a reset link is on its way." };
+  }
+
+  @Post("password-resets")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "set a new password with the token of a reset link" })
+  @ApiOkResponse({ description: "Success" })
+  @ApiBadRequestResponse({ description: "A bad body, or a link that is invalid or expired", type: ApiErrorResponseDto })
+  async resetPassword(@Body() dto: ResetPasswordDto, @Req() request: Request) {
+    await this.passwordReset.reset(dto.token, dto.password);
+    this.logger.log({ event: "password_reset", peerIp: request.socket.remoteAddress });
+    return { message: "Password updated." };
   }
 
   @Post("refresh-token")

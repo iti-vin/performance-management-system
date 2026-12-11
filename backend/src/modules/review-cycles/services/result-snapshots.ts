@@ -14,6 +14,7 @@ import { EmployeeDomain } from '../../employees/entities/employee-domain.entity.
 import { KpiGoalTemplate } from '../../kpi-goals/entities/kpi-goal-template.entity.js';
 import { KpiIndicatorScale } from '../../kpi-goals/entities/kpi-indicator-scale.entity.js';
 import { KpiIndicator } from '../../kpi-goals/entities/kpi-indicator.entity.js';
+import { byPlace } from '../../kpi-goals/services/indicator-order.js';
 import { KpiTemplateVersion } from '../../kpi-goals/entities/kpi-template-version.entity.js';
 import { AccomplishmentActual } from '../entities/accomplishment-actual.entity.js';
 import { Accomplishment } from '../entities/accomplishment.entity.js';
@@ -128,6 +129,7 @@ function goalsOf(participant: CycleParticipant, facts: Facts): ResultGoalsDto {
     templateVersion: version?.version ?? null,
     indicators: facts.indicators
       .filter((indicator) => indicator.versionId === participant.kpiVersionId)
+      .sort(byPlace)
       .map((indicator) => {
         const actual = actuals.find((row) => row.indicatorId === indicator.indicatorId);
         const actualValue = actual?.actualValue ?? null;

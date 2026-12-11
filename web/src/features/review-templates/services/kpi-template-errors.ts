@@ -1,8 +1,4 @@
-import {
-  PERCENTAGE_UNIT,
-  hasAtMostTwoDecimals,
-  indicatorMatrixErrors,
-} from "@pms/shared-types";
+import { PERCENTAGE_UNIT, indicatorMatrixErrors } from "@pms/shared-types";
 
 import {
   NUMBER_FIELDS,
@@ -11,8 +7,10 @@ import {
   type SaveIntent,
 } from "@/features/review-templates/services/kpi-goal-template-model";
 import { toMatrixInput } from "@/features/review-templates/services/indicator-matrix";
+import { tiersToMatrix } from "@/features/review-templates/services/scoring-tiers";
 
 export const POSITION_ID = "template-position";
+export const DESCRIPTION_ID = "template-description";
 export const ADD_INDICATOR_ID = "add-indicator";
 
 /** The weights of the indicators, added. A weight left blank counts as zero. */
@@ -42,6 +40,9 @@ export function kpiTemplateErrors({ template, positions, lockedIds, intent }: Kp
   if (!template.name.trim()) {
     messages["template-name"] = "Enter a template name.";
   }
+  if (!template.description.trim()) {
+    messages[DESCRIPTION_ID] = "Enter a description.";
+  }
   if (!positions.some((position) => position.value === template.position)) {
     messages[POSITION_ID] = "Choose an applicable position.";
   }
@@ -58,11 +59,6 @@ export function kpiTemplateErrors({ template, positions, lockedIds, intent }: Kp
     if (!indicator.unit.trim() && !lockedIds.has(indicator.id)) {
       messages[`${indicator.id}-unit`] = `${label}: enter a unit.`;
     }
-    // The matrix rules are the API's, so a matrix the form accepts is one the API accepts.
-    const [matrixProblem] = indicatorMatrixErrors(toMatrixInput(indicator));
-    if (matrixProblem) {
-      messages[`${indicator.id}-matrix-kind`] = `${label}: ${matrixProblem}`;
-    }
     for (const {
       field,
       label: fieldLabel,
@@ -76,16 +72,18 @@ export function kpiTemplateErrors({ template, positions, lockedIds, intent }: Kp
         !Number.isFinite(value) ||
         value < min ||
         (limit !== undefined && value > limit) ||
-        (field === "weight" && value === 0) ||
-        // A score is numeric(3,2): one to five, at most two decimals.
-        ((field === "scoreMet" || field === "scoreBelow") &&
-          !hasAtMostTwoDecimals(value))
+        (field === "weight" && value === 0)
       ) {
         messages[`${indicator.id}-${field}`] =
           field === "target" && limit !== undefined
             ? `${label}: ${fieldLabel} must be from 0 to ${limit} when the unit is ${PERCENTAGE_UNIT}.`
             : `${label}: ${fieldLabel} must be ${rule}.`;
       }
+    }
+    // The rules of the scale are the API's, so levels the form accepts are levels the API accepts.
+    const levels = toMatrixInput({ matrix: tiersToMatrix(indicator.direction, indicator.borders) });
+    if (indicatorMatrixErrors(levels).length > 0) {
+      messages[`${indicator.id}-tiers`] = `${label}: enter four different numbers that rise from level to level.`;
     }
   }
   if (

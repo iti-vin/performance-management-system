@@ -6,6 +6,7 @@ packages:
 # Dependencies that run an install script. true allows it, false skips it.
 allowBuilds:
   "@scarf/scarf": false
+  core-js: false
   bcrypt: true
   sharp: false
   unrs-resolver: false

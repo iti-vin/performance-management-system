@@ -4,17 +4,20 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeftIcon } from "lucide-react";
+import { arrayMove } from "@dnd-kit/sortable";
 
 import {
   ErrorSummary,
   type ErrorSummaryItem,
 } from "@/components/molecules/error-summary";
-import { FormPageTemplate } from "@/components/templates/form-page-template";
+import { PageHeader } from "@/components/molecules/page-header";
 import { UnsavedChangesDialog } from "@/components/molecules/unsaved-changes-dialog";
 import { KpiBasicInformation } from "@/features/review-templates/components/kpi-basic-information";
 import { KpiIndicatorList } from "@/features/review-templates/components/kpi-indicator-list";
 import { TemplateEditorActions } from "@/features/review-templates/components/template-editor-actions";
 import {
+  applyChanges,
+  copyIndicator,
   newIndicator,
   type Indicator,
   type KpiGoalTemplate,
@@ -50,9 +53,9 @@ interface KpiGoalTemplateEditorProps {
 const FORM_ID = "kpi-goal-template-form";
 
 /**
- * The KPI Goal Template builder, as the legacy one: a back link, a header with
- * Preview, Save as Draft and Publish Template, a Basic Information panel, and
- * one panel per indicator. Preview shows the same form read-only.
+ * The KPI Goal Template builder of the design: a back link and a header with
+ * Preview, Save as Draft and Publish Template that stay in place, a Basic
+ * Information card, and one card per indicator. Preview shows it read-only.
  */
 export function KpiGoalTemplateEditor({
   initialTemplate,
@@ -130,8 +133,20 @@ export function KpiGoalTemplateEditor({
   function updateIndicator(id: string, changes: Partial<Indicator>) {
     update({
       indicators: template.indicators.map((item) =>
-        item.id === id ? { ...item, ...changes } : item,
+        item.id === id ? applyChanges(item, changes) : item,
       ),
+    });
+  }
+
+  function placeIndicator(from: string, to: string) {
+    const ids = template.indicators.map((item) => item.id);
+    update({ indicators: arrayMove(template.indicators, ids.indexOf(from), ids.indexOf(to)) });
+  }
+
+  function duplicateIndicator(id: string) {
+    const copyId = `indicator-${nextIndicator.current++}`;
+    update({
+      indicators: template.indicators.flatMap((item) => (item.id === id ? [item, copyIndicator(item, copyId)] : [item])),
     });
   }
 
@@ -160,62 +175,62 @@ export function KpiGoalTemplateEditor({
   }
 
   return (
-    <div className="mx-auto grid w-full min-w-0 max-w-pms-form gap-2 pt-4">
-      <div className="mx-3 flex flex-wrap items-center justify-between gap-2">
-        <Link
-          href={backHref}
-          className="inline-flex min-h-pms-touch w-fit items-center gap-1 rounded-pms-control text-pms-label text-muted-foreground"
-          onClick={(event) => {
-            if (!isDirty) return;
-            event.preventDefault();
-            setIsLeaving(true);
-          }}
-        >
-          <ChevronLeftIcon aria-hidden="true" className="size-4" />
-          {status && !readOnly
-            ? "Back to Template Details"
-            : "Back to KPI Goal Templates"}
-        </Link>
-        {statusLine}
-      </div>
-      <FormPageTemplate
-        title={
-          readOnly
-            ? "KPI Goal Template Details"
-            : isPreview
-              ? "KPI Goal Template Preview"
-              : status
-                ? "Edit KPI Goal Template"
-                : "KPI Goal Template Builder"
-        }
-        description={
-          readOnly
-            ? "Configure measurable performance outcomes and explicit scoring criteria."
-            : isPreview
+    // The header stays in place and the form scrolls under it, as in the behavioral builder.
+    <div className="grid w-full min-w-0 content-start pinned:flex pinned:h-full pinned:flex-col">
+      <div data-slot="record-header" className="grid min-w-0 gap-1 border-b border-border px-pms-gutter pt-4 pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Link
+            href={backHref}
+            className="inline-flex min-h-pms-touch w-fit items-center gap-1 rounded-pms-control text-pms-label text-primary"
+            onClick={(event) => {
+              if (!isDirty) return;
+              event.preventDefault();
+              setIsLeaving(true);
+            }}
+          >
+            <ChevronLeftIcon aria-hidden="true" className="size-4" />
+            {status && !readOnly ? "Back to Template Details" : "Back to KPI Goal Templates"}
+          </Link>
+          {statusLine}
+        </div>
+        <PageHeader
+          title={
+            readOnly
+              ? "KPI Goal Template Details"
+              : isPreview
+                ? "KPI Goal Template Preview"
+                : status
+                  ? "Edit KPI Goal Template"
+                  : "KPI Goal Template Builder"
+          }
+          description={
+            isPreview && !readOnly
               ? "Preview the quantitative assessment indicators."
-              : "Choose the position this template applies to and define how performance is measured."
-        }
-        actions={
-          readOnly ? (
-            headerActions
-          ) : (
-            <TemplateEditorActions
-              isPreview={isPreview}
-              isPublished={isPublished}
-              isPending={isPending}
-              onPreview={setIsPreview}
-              onSave={save}
-            />
-          )
-        }
-        summary={<ErrorSummary errors={errors} />}
-      >
+              : "Configure measurable performance outcomes and explicit scoring criteria."
+          }
+          actions={
+            readOnly ? (
+              headerActions
+            ) : (
+              <TemplateEditorActions
+                isPreview={isPreview}
+                isPublished={isPublished}
+                isPending={isPending}
+                onPreview={setIsPreview}
+                onSave={save}
+              />
+            )
+          }
+        />
+      </div>
+      <div className="relative min-w-0 px-pms-gutter pinned:min-h-0 pinned:flex-1 pinned:overflow-y-auto">
         <form
           id={FORM_ID}
           noValidate
-          className="grid min-w-0 gap-pms-section"
+          className="mx-auto grid w-full min-w-0 max-w-pms-form gap-4 py-6"
           onSubmit={(event) => event.preventDefault()}
         >
+          <ErrorSummary errors={errors} />
           <KpiBasicInformation
             template={template}
             positions={positions}
@@ -226,14 +241,17 @@ export function KpiGoalTemplateEditor({
           <KpiIndicatorList
             template={template}
             isPreview={isPreview}
+            isReadOnly={readOnly}
             lockedIds={lockedIds}
             messages={messages}
             onChange={updateIndicator}
+            onPlace={placeIndicator}
+            onDuplicate={duplicateIndicator}
             onRemove={removeIndicator}
             onAdd={addIndicator}
           />
         </form>
-      </FormPageTemplate>
+      </div>
       <UnsavedChangesDialog
         open={isLeaving}
         onStay={() => setIsLeaving(false)}

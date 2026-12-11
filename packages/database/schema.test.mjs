@@ -783,3 +783,23 @@ test("a behavioral question holds an optional description and one of seven types
     /question_type\s+text NOT NULL CHECK \(question_type IN \('rating_scale','short_answer','paragraph','multiple_choice','multi_select','dropdown','title_description'\)\)/,
   );
 });
+
+test("the KPI indicator order migration adds a nullable column and fills only empty rows", () => {
+  const script = readFileSync(new URL("./migrations/2026-12-11-kpi-indicator-sort-order.sql", import.meta.url), "utf8");
+  const statements = script.replace(/^\s*--.*$/gm, "");
+  assert.match(statements, /^BEGIN;[\s\S]*^COMMIT;/m);
+  // Nullable: the running backend keeps saving rows without it until the next release.
+  assert.match(statements, /ALTER TABLE pms\.kpi_indicators ADD COLUMN IF NOT EXISTS sort_order integer;/);
+  assert.doesNotMatch(statements, /NOT NULL(?!\s*\))|DROP |DELETE FROM|TRUNCATE/i);
+  // The order that screens show today, per version, and a second run changes nothing.
+  assert.match(statements, /ROW_NUMBER\(\) OVER \(PARTITION BY version_id ORDER BY ctid\) - 1/);
+  assert.match(statements, /WHERE sort_order IS NULL/);
+  assert.match(statements, /AND indicator\.sort_order IS NULL;/);
+});
+
+test("the schema keeps the place of an indicator, and the seed gives one", () => {
+  const sql = readFileSync(new URL("./schema/kpi-goals.sql", import.meta.url), "utf8");
+  assert.match(table(sql, "kpi_indicators"), /sort_order\s+integer\b/);
+  const seed = readFileSync(new URL("./seeds/kpi-goals.sql", import.meta.url), "utf8");
+  assert.match(seed, /INSERT INTO pms\.kpi_indicators \([^)]*\bsort_order\b/);
+});

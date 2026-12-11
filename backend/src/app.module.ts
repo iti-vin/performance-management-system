@@ -26,6 +26,7 @@ import { ReviewCyclesModule } from "./modules/review-cycles/review-cycles.module
 import { EmployeeFilesModule } from "./modules/202-files/employee-files.module.js";
 import { PipModule } from "./modules/pip/pip.module.js";
 import { DashboardModule } from "./modules/dashboard/dashboard.module.js";
+import { ReportsModule } from "./modules/reports/reports.module.js";
 import { Cycle } from "./modules/review-cycles/entities/cycle.entity.js";
 import { CycleParticipant } from "./modules/review-cycles/entities/cycle-participant.entity.js";
 import { CycleStage } from "./modules/review-cycles/entities/cycle-stage.entity.js";
@@ -86,6 +87,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     EmployeeFilesModule,
     PipModule,
     DashboardModule,
+    ReportsModule,
 
     ObserveModule.forRoot({ appKey: "YOUR_APP_KEY", appSecret: "YOUR_APP_SECRET", serviceId: "pms" }),
   ],

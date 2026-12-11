@@ -26,3 +26,4 @@ export * from "./dtos/template-version.schema.js";
 export * from "./dtos/cycle-history.schema.js";
 export * from "./dtos/cycle-attention.schema.js";
 export * from "./dtos/result-visibility.schema.js";
+export * from "./dtos/report.schema.js";

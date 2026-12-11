@@ -2,12 +2,12 @@
 
 import { Accordion as AccordionPrimitive } from "@base-ui/react/accordion";
 import { PanelLeft } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { useState } from "react";
 
+import { BrandLogo } from "@/components/atoms/brand-logo";
 import { MaskIcon } from "@/components/atoms/mask-icon";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,10 +25,8 @@ import {
 } from "@/components/ui/sidebar";
 import type { WorkspaceNavigationItem } from "@/constants/workspace-navigation";
 import { WORKSPACE_NAVIGATION } from "@/constants/workspace-navigation";
+import { useSignInSplash } from "@/stores/sign-in-splash";
 import type { WorkspaceRole } from "@/types/role";
-
-import icon from "../../public/logo/hrdotnet-icon.png";
-import logo from "../../public/logo/hrdotnet-logo.png";
 
 // The label stays in the layout in both states and the button clips it, as in the shadcn
 // sidebar. The row takes its final size at once: the sidebar container animates the width.
@@ -193,11 +191,26 @@ interface WorkspaceSidebarProps {
   mobileAccountMenu: ReactNode;
 }
 
+/**
+ * The logo of the sidebar. Its icon turns each time it appears: once on a refresh, and in step
+ * with the sidebar as it closes or opens. Not after a login, where the splash lands its own logo
+ * on it upright.
+ */
+function SidebarBrand({ turn, ...props }: Omit<ComponentProps<typeof BrandLogo>, "motion"> & { turn: "turn" | "open" | "close" }) {
+  // Chosen as the logo appears: a change later would start the animation again.
+  const [motion] = useState(() => (useSignInSplash.getState().isOpen ? undefined : turn));
+  return <BrandLogo motion={motion} role="img" {...props} />;
+}
+
 export function WorkspaceSidebar({ role, companyName, mobileAccountMenu }: WorkspaceSidebarProps) {
   const pathname = usePathname();
   const { isMobile, state, setOpenMobile } = useSidebar();
   const [query, setQuery] = useState("");
   const isRail = !isMobile && state === "collapsed";
+  // Until the sidebar is first closed or opened, a logo that appears is that of a page loading.
+  const [firstState] = useState(state);
+  const [hasToggled, setHasToggled] = useState(false);
+  if (!hasToggled && state !== firstState) setHasToggled(true);
   // The rail has no search box, so it never hides an item.
   const search = isRail ? "" : query.trim().toLowerCase();
   const items = search ? filterNavigation(WORKSPACE_NAVIGATION[role], search) : WORKSPACE_NAVIGATION[role];
@@ -210,18 +223,17 @@ export function WorkspaceSidebar({ role, companyName, mobileAccountMenu }: Works
     <Sidebar collapsible="icon" className="font-sans">
       <SidebarHeader className="gap-4 p-4 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:px-0">
         {isRail ? (
-          <Image src={icon} alt="HRDotNet" width={40} height={42} className="size-10 object-contain" />
+          <SidebarBrand key="rail" turn="close" isIconOnly aria-label="HRDotNet" className="size-10" />
         ) : (
           <>
             <div className="flex items-center justify-between gap-2">
-              <Image
-                src={logo}
-                alt="HRDotNet Performance"
-                width={278}
-                height={76}
-                loading="eager"
-                fetchPriority="high"
-                className="h-auto w-full max-w-69.5 min-w-0"
+              {/* The sign in splash flies its logo onto this one. */}
+              <SidebarBrand
+                key="full"
+                turn={hasToggled ? "open" : "turn"}
+                aria-label="HRDotNet Performance"
+                data-brand-logo
+                className="w-full max-w-69.5 min-w-0"
               />
               {isMobile && (
                 <Button

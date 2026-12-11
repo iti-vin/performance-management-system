@@ -38,6 +38,7 @@ function detail(overrides: Partial<GoalTemplateDetailResponseDto> = {}): GoalTem
         matrixTitle: null,
         scaleBound: null,
         useForScoring: false,
+        sortOrder: null,
       },
     ],
     scales: [],
@@ -214,5 +215,41 @@ describe("stateKey", () => {
 
     expect(stateKey(saved)).not.toBe(stateKey(base));
     expect(stateKey(detail())).toBe(stateKey(base));
+  });
+});
+
+describe("fromGoalTemplateDetail and the five levels", () => {
+  const [stored] = detail().indicators;
+  const levels = [
+    [0, "Unsatisfactory", 1],
+    [81, "Approaching", 2],
+    [90, "On Target", 3],
+    [99, "Above Target", 4],
+    [108, "Outstanding", 5],
+  ] as const;
+  const scaled = detail({
+    indicators: [{ ...stored!, matrixKind: "scale", matrixTitle: "Scoring criteria", scaleBound: "minimum", useForScoring: true }],
+    scales: levels.map(([lowerBound, label, score], index) => ({
+      scaleId: ID(`1${index}`),
+      indicatorId: INDICATOR_ID,
+      lowerBound,
+      upperBound: null,
+      label,
+      score,
+    })),
+  });
+
+  it("reads the borders back from the saved levels", () => {
+    expect(fromGoalTemplateDetail(scaled).indicators[0]).toMatchObject({ borders: ["81", "90", "99", "108"], isOtherScoring: false });
+  });
+
+  it("flags another setup and starts its levels from the target", () => {
+    expect(fromGoalTemplateDetail(detail()).indicators[0]).toMatchObject({ borders: ["81", "90", "99", "108"], isOtherScoring: true });
+  });
+
+  it("saves the levels it read, unchanged", () => {
+    const body = toSaveGoalTemplateRequest(fromGoalTemplateDetail(scaled), { keepIds: true });
+
+    expect(body.data?.indicators[0]?.scales.map((row) => row.lowerBound)).toEqual([0, 81, 90, 99, 108]);
   });
 });

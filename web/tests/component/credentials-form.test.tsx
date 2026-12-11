@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { CredentialsForm } from "@/features/auth/components/credentials-form";
 import { submitCredentials } from "@/features/auth/services/submit-credentials";
+import { useSignInSplash } from "@/stores/sign-in-splash";
 
 vi.mock("@/features/auth/services/submit-credentials", () => ({
   submitCredentials: vi.fn(),
@@ -80,8 +81,10 @@ it("marks both login fields invalid and links them to one inline error", async (
 
   expect(identifier).toHaveValue("");
   expect(password).toHaveValue("");
-  expect(identifier).toHaveAttribute("autocomplete", "off");
-  expect(password).toHaveAttribute("autocomplete", "off");
+  // The browser's own password manager may fill both: the app saves neither.
+  expect(identifier).toHaveAttribute("autocomplete", "username");
+  expect(password).toHaveAttribute("autocomplete", "current-password");
+  expect(identifier.closest("form")).not.toHaveAttribute("autocomplete");
   await user.type(identifier, "admin001");
   await user.type(password, "wrong-password");
   await user.click(screen.getByRole("button", { name: "Log in" }));
@@ -99,6 +102,51 @@ it("marks both login fields invalid and links them to one inline error", async (
   expect(identifier).toHaveAttribute("aria-invalid", "false");
   expect(password).toHaveAttribute("aria-invalid", "false");
   expect(screen.queryByText(message)).not.toBeInTheDocument();
+});
+
+it.each([
+  ["left alone", false],
+  ["ticked", true],
+])("sends rememberMe when the box is %s", async (_state, isTicked) => {
+  vi.mocked(submitCredentials).mockClear().mockResolvedValueOnce({ isSuccess: true, message: "Logged in." });
+  const user = userEvent.setup();
+  render(<CredentialsForm />);
+  const box = screen.getByRole("checkbox", { name: "Remember me" });
+  expect(box).not.toBeChecked();
+  if (isTicked) await user.click(box);
+  await user.type(screen.getByLabelText("Email or username"), "admin001");
+  await user.type(screen.getByLabelText("Password"), "fixture-pass");
+  await user.click(screen.getByRole("button", { name: "Log in" }));
+
+  expect(submitCredentials).toHaveBeenCalledWith("login", {
+    identifier: "admin001",
+    password: "fixture-pass",
+    rememberMe: isTicked,
+  });
+});
+
+it.each([
+  ["opens after a login", { isSuccess: true, message: "Logged in." }, true],
+  ["stays closed after a refused login", { message: "Wrong.", kind: "invalidCredentials" as const }, false],
+])("the sign in splash %s", async (_case, result, isOpen) => {
+  useSignInSplash.setState({ isOpen: false });
+  vi.mocked(submitCredentials).mockReset().mockResolvedValueOnce(result);
+  const user = userEvent.setup();
+  render(<CredentialsForm />);
+  await user.type(screen.getByLabelText("Email or username"), "admin001");
+  await user.type(screen.getByLabelText("Password"), "fixture-pass");
+
+  await user.click(screen.getByRole("button", { name: "Log in" }));
+
+  expect(useSignInSplash.getState().isOpen).toBe(isOpen);
+});
+
+it("links to the forgot password page, with the placeholders of the design", () => {
+  render(<CredentialsForm />);
+
+  expect(screen.getByRole("link", { name: "Forgot password?" })).toHaveAttribute("href", "/forgot-password");
+  expect(screen.getByLabelText("Email or username")).toHaveAttribute("placeholder", "Enter username");
+  expect(screen.getByLabelText("Password")).toHaveAttribute("placeholder", "Enter your password");
 });
 
 async function lockTheLogin(seconds: number) {

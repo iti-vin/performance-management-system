@@ -17,6 +17,7 @@ const indicator = {
 test("save request uses useForScoring and defaults it to false: a matrix is for reference unless it scores", () => {
   const body = shared.saveGoalTemplateRequestSchema.parse({
     name: "Template",
+    description: "Targets",
     position: 'Software Engineer',
     indicators: [indicator],
   });
@@ -36,17 +37,21 @@ test("save request carries the template name and description", () => {
   assert.equal(body.description, "Position targets");
 });
 
-test("save request makes the description optional and the name required", () => {
-  const withoutDescription = shared.saveGoalTemplateRequestSchema.parse({
-    name: "Template",
-    position: 'Software Engineer',
-    indicators: [indicator],
-  });
-  assert.equal(withoutDescription.description, "");
+test("save request requires a name and a description", () => {
+  for (const description of [undefined, "", "   "]) {
+    const result = shared.saveGoalTemplateRequestSchema.safeParse({
+      name: "Template",
+      description,
+      position: 'Software Engineer',
+      indicators: [indicator],
+    });
+    assert.equal(result.success, false, `description ${JSON.stringify(description)}`);
+  }
 
   for (const name of [undefined, "", "   ", "x".repeat(121)]) {
     const result = shared.saveGoalTemplateRequestSchema.safeParse({
       name,
+      description: "Targets",
       position: 'Software Engineer',
       indicators: [indicator],
     });
@@ -66,6 +71,7 @@ test("save request makes the description optional and the name required", () => 
 test("save request accepts a score with up to two decimals", () => {
   const body = shared.saveGoalTemplateRequestSchema.parse({
     name: "Template",
+    description: "Targets",
     position: 'Software Engineer',
     indicators: [{ ...indicator, scoreTargetMet: 5, scoreBelowTarget: 3.5 }],
   });
@@ -73,6 +79,7 @@ test("save request accepts a score with up to two decimals", () => {
   assert.equal(
     shared.saveGoalTemplateRequestSchema.safeParse({
       name: "Template",
+      description: "Targets",
       position: 'Software Engineer',
       indicators: [{ ...indicator, scoreBelowTarget: 3.25 }],
     }).success,
@@ -84,6 +91,7 @@ test("save request rejects a score outside 1 to 5 or with more than two decimals
   for (const score of [0.5, 5.5, 3.555, 0]) {
     const result = shared.saveGoalTemplateRequestSchema.safeParse({
       name: "Template",
+      description: "Targets",
       position: 'Software Engineer',
       indicators: [{ ...indicator, scoreBelowTarget: score }],
     });
@@ -94,6 +102,7 @@ test("save request rejects a score outside 1 to 5 or with more than two decimals
 test("save request has no company: the server resolves it", () => {
   const body = shared.saveGoalTemplateRequestSchema.parse({
     name: "Template",
+    description: "Targets",
     company: 'Other Company',
     position: null,
     indicators: [indicator],

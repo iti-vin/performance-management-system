@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { matrixOfKind } from "@/features/review-templates/services/indicator-matrix";
 import {
   newIndicator,
   type Indicator,
@@ -13,13 +12,14 @@ const POSITIONS = [{ value: "developer", label: "Developer" }];
 const indicator = (id: string, changes: Partial<Indicator> = {}): Indicator => ({
   ...newIndicator(id),
   name: `Name of ${id}`,
+  target: "100",
   weight: "100",
   ...changes,
 });
 const template = (changes: Partial<KpiGoalTemplate> = {}): KpiGoalTemplate => ({
   name: "Sales",
   position: "developer",
-  description: "",
+  description: "Targets of the position",
   indicators: [indicator("indicator-1")],
   ...changes,
 });
@@ -38,23 +38,20 @@ describe("kpiTemplateErrors", () => {
       unit: "",
       target: "",
       weight: "",
-      scoreMet: "",
-      scoreBelow: "",
-      matrix: { ...matrixOfKind("scale", "higher_is_better", 100), title: "" },
+      borders: ["", "", "", ""],
     });
 
-    const keys = Object.keys(errorsOf(template({ name: " ", position: "other", indicators: [blank] })));
+    const keys = Object.keys(errorsOf(template({ name: " ", description: " ", position: "other", indicators: [blank] })));
 
     expect(keys).toEqual([
       "template-name",
+      "template-description",
       "template-position",
       "indicator-1-name",
       "indicator-1-unit",
-      "indicator-1-matrix-kind",
       "indicator-1-target",
       "indicator-1-weight",
-      "indicator-1-scoreMet",
-      "indicator-1-scoreBelow",
+      "indicator-1-tiers",
     ]);
   });
 
@@ -78,16 +75,11 @@ describe("kpiTemplateErrors", () => {
     expect(errorsOf(template({ indicators: [indicator("indicator-1", { target: "101", unit: "Count" })] }))).toEqual({});
   });
 
-  it("allows a score of one to five with two decimals at most", () => {
-    const message = "Indicator 1: Score When Target Is Met must be from 1 to 5, with up to two decimal places.";
-
-    expect(errorsOf(template({ indicators: [indicator("indicator-1", { scoreMet: "4.555" })] }))).toEqual({
-      "indicator-1-scoreMet": message,
+  it("asks for four numbers that rise from level to level", () => {
+    expect(errorsOf(template({ indicators: [indicator("indicator-1", { borders: ["90", "90", "110", "120"] })] }))).toEqual({
+      "indicator-1-tiers": "Indicator 1: enter four different numbers that rise from level to level.",
     });
-    expect(errorsOf(template({ indicators: [indicator("indicator-1", { scoreMet: "4.55" })] }))).toEqual({});
-    expect(errorsOf(template({ indicators: [indicator("indicator-1", { scoreMet: "6" })] }))).toEqual({
-      "indicator-1-scoreMet": message,
-    });
+    expect(errorsOf(template({ indicators: [indicator("indicator-1", { direction: "lower_is_better", borders: ["0", "1", "2", "3"] })] }))).toEqual({});
   });
 
   it("holds the weights to 100 for a publish or an update, and not for a draft", () => {

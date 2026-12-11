@@ -130,6 +130,14 @@
   --pms-journal-observation-surface: #f5edff;
   --pms-journal-observation-ink: #7a2fc0;
 
+  /* The PDF viewer of the reports, as the design draws it (2026-12-11). The same in both themes. */
+  --pms-pdf-toolbar: #323639;
+  --pms-pdf-field: #191b1c;
+  --pms-pdf-stage: #525659;
+  --pms-pdf-text: #ffffff;
+  --pms-pdf-rule: #6b7075;
+  --pms-pdf-focus: #a9d4ff;
+
   /*
    * Derived: the theme switch. Track and knob colors, and the sun and moon.
    */
@@ -202,6 +210,37 @@
   --pms-review-alert-accent: #ca6d5d;
 }
 
+/*
+ * Auth pages, from the SVG designs of 2026-12-11. The design's #3988d0 is 3.75 to 1 with white,
+ * so the button and the link are a step darker. The panel is the same in both themes.
+ */
+:root {
+  --pms-auth-action: #2f74b5;
+  --pms-auth-action-hover: #28649d;
+  --pms-auth-action-pressed: #225585;
+  --pms-auth-link: #2f74b5;
+  --pms-auth-panel:
+    radial-gradient(circle 38rem at 80% 18%, rgb(57 136 208 / 0.55), transparent),
+    radial-gradient(circle 42rem at 18% 82%, rgb(37 99 235 / 0.85), transparent),
+    linear-gradient(135deg, #1d4ed8, #2563eb);
+  --pms-auth-on-panel: #ffffff;
+  /* A faint backing behind the headline. Stronger, it reads as a box when a line of the Scanner passes. */
+  --pms-auth-scrim: rgb(29 78 216 / 0.35);
+  --pms-auth-pill: #ffffff;
+  --pms-auth-pill-text: #0f172a;
+  /* The Scanner reads numbers, not variables: constants/auth-visual.ts holds the same three. */
+  --pms-auth-line: #3988d0;
+  --pms-auth-line-lit: #7badff;
+  --pms-auth-line-hot: #ffffff;
+}
+
+/* The logo's own colors, for the logo drawn as shapes (the sign in splash). Not part of the palette. */
+:root {
+  --pms-logo-blue: #00adef;
+  --pms-logo-orange: #ec6a38;
+  --pms-logo-gray: #6e6e6e;
+}
+
 /* Dark theme. The guide defines light colors only, so these are derived. */
 .dark {
   --pms-action: var(--base-primary);
@@ -231,4 +270,8 @@
   --pms-feedback-info: var(--base-primary);
   --pms-feedback-warning: var(--status-reviewed);
   --pms-feedback-error: var(--color-red-400);
+
+  --pms-auth-link: #7badff;
+  /* "Performance" in gray would be lost on the dark card. */
+  --pms-logo-gray: #b5b5b5;
 }

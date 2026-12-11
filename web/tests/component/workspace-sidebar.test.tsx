@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { WorkspaceLayout } from "@/layouts/workspace-layout";
 import type { WorkspaceRole } from "@/types/role";
+import { useSignInSplash } from "@/stores/sign-in-splash";
 
 const { usePathname } = vi.hoisted(() => ({ usePathname: vi.fn() }));
 vi.mock("next/navigation", () => ({ usePathname }));
@@ -33,7 +34,41 @@ describe("the sidebar header", () => {
   it("shows the new logo", () => {
     renderWorkspace();
 
-    expect(screen.getByRole("img", { name: "HRDotNet Performance" })).toHaveAttribute("src", expect.stringContaining("hrdotnet-logo.png"));
+    // Drawn as shapes, so the icon can turn without the words.
+    const logo = screen.getByRole("img", { name: "HRDotNet Performance" });
+    expect(logo).toHaveAttribute("viewBox", "0 0 1651 453");
+    expect(logo).toHaveAttribute("data-brand-logo");
+    expect(logo.querySelectorAll("path")).toHaveLength(26);
+  });
+
+  const turning = (name: string) => screen.getByRole("img", { name }).querySelector("g[class*='logo-turn']");
+
+  it("turns the icon, and only the icon, once as it appears and each time the sidebar closes or opens", async () => {
+    const user = renderWorkspace();
+    const open = screen.getByRole("img", { name: "HRDotNet Performance" });
+    expect(turning("HRDotNet Performance")?.querySelectorAll("path")).toHaveLength(6);
+    // As the page appears there is nothing to keep step with: a slower turn, easy to see.
+    expect(turning("HRDotNet Performance")).toHaveClass("logo-turn-once");
+
+    await user.click(trigger());
+    // Closing: the icon turns the way it does on the loading screen, and shrinks into the rail.
+    expect(turning("HRDotNet")).toHaveClass("logo-turn-sidebar");
+    expect(screen.getByRole("img", { name: "HRDotNet" })).toHaveClass("logo-shrink");
+
+    await user.click(trigger());
+    // A new logo each time: a new element starts its animation again.
+    expect(screen.getByRole("img", { name: "HRDotNet Performance" })).not.toBe(open);
+    expect(turning("HRDotNet Performance")).toHaveClass("logo-turn-sidebar");
+    expect(screen.getByRole("img", { name: "HRDotNet Performance" })).not.toHaveClass("logo-shrink");
+  });
+
+  it("stays still after a login, where the splash lands its own upright logo on it", () => {
+    useSignInSplash.setState({ isOpen: true });
+
+    renderWorkspace();
+
+    expect(turning("HRDotNet Performance")).toBeNull();
+    useSignInSplash.setState({ isOpen: false });
   });
 
   it("caps the logo at 278px wide, the width in the design", () => {
@@ -186,7 +221,10 @@ describe("the collapse button", () => {
 
     await user.click(trigger());
 
-    expect(screen.getByRole("img", { name: "HRDotNet" })).toHaveAttribute("src", expect.stringContaining("hrdotnet-icon.png"));
+    const mark = screen.getByRole("img", { name: "HRDotNet" });
+    // A square about the middle of the icon, so the turn is not clipped.
+    expect(mark).toHaveAttribute("viewBox", "19.3 9.7 432 432");
+    expect(mark.querySelectorAll("path")).toHaveLength(6);
     expect(screen.queryByRole("searchbox")).toBeNull();
     expect(screen.queryByText("Main Company")).toBeNull();
     expect(within(menu()).getByRole("link", { name: "Dashboard" })).toBeInTheDocument();

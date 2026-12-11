@@ -50,7 +50,8 @@ CREATE TABLE IF NOT EXISTS pms.kpi_indicators (
     scale_bound         text CHECK (scale_bound IN ('minimum','maximum')),  -- required in the API for a scale
     -- true: the scale sets the score instead of the target-met and below-target scores.
     -- Allowed only when matrix_kind is 'scale'. false: the matrix is for reference only.
-    use_for_scoring     boolean NOT NULL DEFAULT false  -- Tpl-G-004 toggle
+    use_for_scoring     boolean NOT NULL DEFAULT false,  -- Tpl-G-004 toggle
+    sort_order          integer                          -- place in the builder, from 0; NULL comes last
 );
 
 -- One threshold per row of a numeric threshold scale. Rows are ordered by threshold.

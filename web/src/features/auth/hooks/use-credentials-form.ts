@@ -13,11 +13,15 @@ import {
 } from "@/features/auth/services/auth-credentials";
 import { useLoginLock } from "@/features/auth/hooks/use-login-lock";
 import { submitCredentials } from "@/features/auth/services/submit-credentials";
+import { useSignInSplash } from "@/stores/sign-in-splash";
 
 interface CredentialsFields {
   identifier: string;
   password: string;
+  rememberMe: boolean;
 }
+
+type CredentialName = "identifier" | "password";
 
 const REQUIRED_TEXT = (message: string) => ({
   required: message,
@@ -29,6 +33,7 @@ export function useCredentialsForm() {
   const lock = useLoginLock();
   const { release } = lock;
   const {
+    control,
     register,
     getFieldState,
     handleSubmit,
@@ -38,7 +43,7 @@ export function useCredentialsForm() {
     formState: { errors, isSubmitted, isSubmitting },
   } = useForm<CredentialsFields>({
     mode: "onTouched",
-    defaultValues: { identifier: "", password: "" },
+    defaultValues: { identifier: "", password: "", rememberMe: false },
   });
   const hasInvalidCredentials = errors.password?.type === "invalidCredentials";
   const isIdentifierInvalid = Boolean(errors.identifier) || hasInvalidCredentials;
@@ -61,8 +66,8 @@ export function useCredentialsForm() {
   }
 
   function registerCredentialField(
-    name: keyof CredentialsFields,
-    options: RegisterOptions<CredentialsFields, keyof CredentialsFields>,
+    name: CredentialName,
+    options: RegisterOptions<CredentialsFields, CredentialName>,
   ) {
     const field = register(name, options);
     return {
@@ -83,9 +88,11 @@ export function useCredentialsForm() {
     const result = await submitCredentials("login", {
       identifier: fields.identifier,
       password: fields.password,
+      rememberMe: fields.rememberMe,
     });
     if (result.isSuccess) {
       reset();
+      useSignInSplash.getState().open();
       router.replace("/");
       return;
     }
@@ -101,8 +108,8 @@ export function useCredentialsForm() {
       );
       return;
     }
-    const visibleFields: (keyof CredentialsFields)[] = ["identifier", "password"];
-    const fieldMessages = new Map<keyof CredentialsFields, Set<string>>();
+    const visibleFields: CredentialName[] = ["identifier", "password"];
+    const fieldMessages = new Map<CredentialName, Set<string>>();
     const formMessages = new Set<string>();
     for (const { field, message } of result.details ?? []) {
       const input = visibleFields.find((name) => name === field);
@@ -126,6 +133,7 @@ export function useCredentialsForm() {
   });
 
   return {
+    control,
     isSubmitting,
     lockSecondsLeft: lock.secondsLeft,
     lockNotice: lock.notice,

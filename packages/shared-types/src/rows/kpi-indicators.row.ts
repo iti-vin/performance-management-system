@@ -21,5 +21,6 @@ export const kpiIndicatorsRowSchema = z.object({
   matrixTitle: z.string().nullable(),
   scaleBound: scaleBoundSchema.nullable(),
   isUsedForScoring: z.boolean(),
+  sortOrder: z.number().int().nullable(),
 });
 export type KpiIndicatorsRow = z.infer<typeof kpiIndicatorsRowSchema>;

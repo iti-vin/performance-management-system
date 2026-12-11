@@ -54,6 +54,23 @@ describe("isAuthPage", () => {
   });
 });
 
+describe("password pages", () => {
+  it("treats forgot password like the login page", () => {
+    expect(decideRoute("/forgot-password", undefined, NOW)).toEqual({ action: "next", clearSession: false });
+    expect(decideRoute("/forgot-password", VALID, NOW)).toEqual({ action: "redirect", to: "/", clearSession: false });
+  });
+
+  it("opens the page of a reset link with or without a session", () => {
+    expect(decideRoute("/reset-password", undefined, NOW)).toEqual({ action: "next", clearSession: false });
+    expect(decideRoute("/reset-password", VALID, NOW)).toEqual({ action: "next", clearSession: false });
+    expect(decideRoute("/reset-password", EXPIRED, NOW)).toEqual({ action: "next", clearSession: true });
+  });
+
+  it("does not open pages that only start with the same words", () => {
+    expect(decideRoute("/reset-passwords", undefined, NOW)).toMatchObject({ action: "redirect", to: "/login" });
+  });
+});
+
 describe("decideRoute", () => {
   it("sends a visitor without a session to log in", () => {
     expect(decideRoute("/reviews", undefined, NOW)).toEqual({

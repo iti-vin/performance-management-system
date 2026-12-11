@@ -25,3 +25,7 @@ export const BEHAVIORAL_TEMPLATES_PAGE = {
   title: "Behavioral Assessment Templates",
   description: "Create and manage reusable forms for employee performance evaluations.",
 } as const;
+export const REPORTS_PAGE = {
+  title: "Reports",
+  description: "Measure review completion and finalized performance outcomes in your permitted scope.",
+} as const;

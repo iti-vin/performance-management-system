@@ -15,6 +15,7 @@ import { UpdateEmployeeDto } from "../dtos/update-employee.dto.js";
 import type { CreateManagerAssignmentDto } from "../dtos/create-manager-assignment.dto.js";
 import { User } from "../../auth/entities/user.entity.js";
 import { UserRole } from "../../auth/entities/user-role.entity.js";
+import { writeAudit } from "../../../common/audit/write-audit.js";
 
 const UNIQUE_VIOLATION = "23505";
 const EMPLOYEE_ID_KEY = "employees_pkey";
@@ -22,6 +23,8 @@ const EMPLOYEE_ID_KEY = "employees_pkey";
 const MAX_EMPLOYEE_ID_ATTEMPTS = 3;
 
 const COMPANY_CODE_EMAIL_KEY = "employees_company_code_email_key";
+/** The unique email of pms.users, with the name PostgreSQL gives it. */
+const ACCOUNT_EMAIL_KEY = "users_email_key";
 
 /**
  * The database keys only company + code + email, so the code is checked before
@@ -34,7 +37,7 @@ const EMAIL_TAKEN = "Email already exists";
 const EMAIL_HAS_ACCOUNT = "Email is already used by an account";
 const UNKNOWN_ROLE = "userType is not a role in pms.user_role";
 /** The password_hash of a row that only keeps the user type: not a bcrypt hash, so no password matches it. */
-const NO_SIGN_IN = "!";
+export const NO_SIGN_IN = "!";
 
 const CONFLICT_MESSAGES: Record<string, string> = {
   [EMPLOYEE_ID_KEY]: "Employee id already exists",
@@ -58,6 +61,7 @@ function toConflict(error: unknown): never {
   const key = duplicateKeyOf(error);
   if (key === undefined) throw error;
   if (key === EMPLOYEE_ID_KEY) throw new ConflictException(CONFLICT_MESSAGES[key]);
+  if (key === ACCOUNT_EMAIL_KEY) throw new ConflictException(onField("email", EMAIL_HAS_ACCOUNT, "DUPLICATE"));
   // The code is checked before the insert, so a duplicate left here is the email.
   throw new ConflictException(onField("email", CONFLICT_MESSAGES[COMPANY_CODE_EMAIL_KEY], "DUPLICATE"));
 }
@@ -137,7 +141,7 @@ async function removePhoto(photoUrl: string | null | undefined): Promise<void> {
 }
 
 /** An equal-match where case and surrounding spaces do not count. `name` names the query parameter. */
-function sameText(name: string, text: string) {
+export function sameText(name: string, text: string) {
   return Raw((column) => `LOWER(TRIM(${column})) = LOWER(TRIM(:${name}))`, { [name]: text });
 }
 
@@ -153,6 +157,8 @@ function contains(text: string) {
 export interface EmployeeScope {
   company: string;
   managerGuid?: string;
+  /** The employee guid of an administrator, named in the audit of a login email change. */
+  actorGuid?: string;
 }
 
 const NO_DIRECTORY = "Your account cannot open employee records";
@@ -429,7 +435,7 @@ export class EmployeeService {
     const role = await this.roleCodeOf(user);
     const self = await this.findByUser(user);
     if (!self) throw new ForbiddenException(NO_DIRECTORY);
-    if (role === "ADMIN") return { company: self.company };
+    if (role === "ADMIN") return { company: self.company, ...(self.guid && { actorGuid: self.guid }) };
     if (role === "MANAGER" && self.guid) return { company: self.company, managerGuid: self.guid };
     throw new ForbiddenException(NO_DIRECTORY);
   }
@@ -489,8 +495,11 @@ export class EmployeeService {
   async update(guid: string, dto: UpdateEmployeeDto, scope: EmployeeScope): Promise<EmployeeDomain> {
     const entity = await this.findById(guid, scope);
     const { photo, userType, ...columns } = dto;
-    // The role lives on the account, so an employee without one has no user type to change.
-    const account = userType ? await this.users.findOne({ where: { employeeId: entity.id } }) : null;
+    // Read before the columns are assigned: afterwards the old address is gone.
+    const newEmail = columns.email !== entity.email ? columns.email : undefined;
+    // The role and the login email live on the account.
+    const account = userType || newEmail ? await this.users.findOne({ where: { employeeId: entity.id } }) : null;
+    // An employee without an account has no user type to change.
     if (userType && !account) {
       throw new BadRequestException(onField("userType", "This employee has no account yet, so the user type cannot be set"));
     }
@@ -502,16 +511,38 @@ export class EmployeeService {
         where: { company: entity.company, guid: Not(guid), email: sameText("email", dto.email) },
       }));
     if (isEmailTaken) throw new ConflictException(onField("email", EMAIL_TAKEN, "DUPLICATE"));
+    // The login email follows, so no account of any company may have it. Checked before a photo is written.
+    const loginEmail =
+      newEmail && account && account.email !== newEmail ? { id: account.id, from: account.email, to: newEmail } : null;
+    if (loginEmail && (await this.users.exists({ where: { id: Not(loginEmail.id), email: sameText("email", loginEmail.to) } }))) {
+      throw new ConflictException(onField("email", EMAIL_HAS_ACCOUNT, "DUPLICATE"));
+    }
     // The dto holds only editable columns (the validation pipe rejects the rest), named as on the entity.
     Object.assign(entity, definedOnly(columns));
     const previousPhotoUrl = entity.photoUrl;
     if (photo) entity.photoUrl = await savePhoto(photo, guid);
 
     try {
-      const saved = await this.employees.save(entity);
-      if (account && role && account.userRoleId !== role.id) {
-        await this.users.update({ id: account.id }, { userRoleId: role.id });
-      }
+      // One transaction: the employee, the login, and its audit row change together or not at all.
+      const saved = await this.employees.manager.transaction(async (database) => {
+        const employee = await database.getRepository(EmployeeDomain).save(entity);
+        if (!account) return employee;
+        const users = database.getRepository(User);
+        if (role && account.userRoleId !== role.id) await users.update({ id: account.id }, { userRoleId: role.id });
+        if (loginEmail) {
+          await users.update({ id: account.id }, { email: loginEmail.to });
+          // Whoever changes this address can reset the password through it, so the change is recorded.
+          await writeAudit(database, {
+            entityType: "user_account",
+            entityId: guid,
+            action: "login_email_changed",
+            actorId: scope.actorGuid ?? null,
+            beforeJson: { email: loginEmail.from },
+            afterJson: { email: loginEmail.to },
+          });
+        }
+        return employee;
+      });
       if (photo) await removePhoto(previousPhotoUrl);
       return saved;
     } catch (error) {

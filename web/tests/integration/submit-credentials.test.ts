@@ -38,8 +38,23 @@ describe("submitCredentials", () => {
     expect(setCookie).toHaveBeenCalledWith(
       "pms-session",
       "test-token",
-      expect.objectContaining({ httpOnly: true, maxAge: 3600 }),
+      expect.objectContaining({ httpOnly: true }),
     );
+    // Not remembered: no lifetime, so the cookie goes when the browser closes.
+    expect(setCookie.mock.calls[0]?.[2]).not.toHaveProperty("maxAge");
+  });
+
+  it("keeps the cookie for seven days when the user asks to be remembered", async () => {
+    post.mockResolvedValueOnce({ status: 200, data: { accessToken: "test-token", expiresIn: 604800 } });
+
+    await submitCredentials("login", { identifier: "janedoe", password, rememberMe: true });
+
+    expect(post).toHaveBeenCalledWith(
+      "http://localhost:4000/auth/login",
+      { identifier: "janedoe", password, rememberMe: true },
+      expect.any(Object),
+    );
+    expect(setCookie).toHaveBeenCalledWith("pms-session", "test-token", expect.objectContaining({ maxAge: 604800 }));
   });
 
   it("identifies rejected login credentials without setting a session", async () => {

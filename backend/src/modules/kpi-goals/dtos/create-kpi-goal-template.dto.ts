@@ -22,12 +22,12 @@ export class CreateKpiGoalTemplateDto {
   @MaxLength(120)
   name: string;
 
-  @ApiProperty({ required: false, maxLength: 2000 })
-  @IsOptional()
+  @ApiProperty({ maxLength: 2000 })
   @Transform(trim)
   @IsString()
+  @MinLength(1)
   @MaxLength(2000)
-  description?: string;
+  description: string;
 
   @ApiProperty({
     required: false,

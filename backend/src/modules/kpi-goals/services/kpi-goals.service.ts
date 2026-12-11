@@ -503,6 +503,7 @@ export class KpiGoalsService {
     const indicators = version
       ? await this.indicators.find({
           where: { versionId: version.versionId },
+          order: { sortOrder: 'ASC' },
         })
       : [];
     const indicatorIds = indicators.map((i) => i.indicatorId);
@@ -555,7 +556,7 @@ export class KpiGoalsService {
     // replaces, and only once. Any other id may belong to a row of another version, which a
     // save would move and overwrite (CWE-639, Tpl-G-006).
     const unused = new Set(replacedIds);
-    for (const indicatorDto of indicatorDtos) {
+    for (const [sortOrder, indicatorDto] of indicatorDtos.entries()) {
       const asked = indicatorDto.indicatorId;
       const indicatorId = asked && unused.delete(asked) ? asked : randomUUID();
 
@@ -575,6 +576,7 @@ export class KpiGoalsService {
           matrixTitle: indicatorDto.matrixTitle?.trim() || null,
           scaleBound: indicatorDto.scaleBound ?? null,
           useForScoring: indicatorDto.useForScoring ?? false,
+          sortOrder,
         }),
       );
 

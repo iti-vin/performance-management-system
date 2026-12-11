@@ -1,9 +1,11 @@
 import { BadRequestException, ValidationPipe } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
 import { LoginDto } from "./login.dto.js";
+import { PasswordResetRequestDto, ResetPasswordDto } from "./password-reset.dto.js";
 
 describe.each([
   { route: "login", dto: LoginDto, fields: { identifier: "janedoe" } },
+  { route: "password reset", dto: ResetPasswordDto, fields: { token: "link-token" } },
 ])("$route password length", ({ dto, fields }) => {
   const pipe = new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: true });
 
@@ -40,6 +42,32 @@ describe.each([
     await expect(
       pipe.transform({ ...validBody, ...paddedFields }, { type: "body", metatype: dto }),
     ).resolves.toMatchObject(fields);
+  });
+});
+
+describe("remember me and password reset bodies", () => {
+  const pipe = new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: true });
+  const check = (metatype: new () => object, body: object) => pipe.transform(body, { type: "body", metatype });
+  const login = { identifier: "janedoe", password: "fixture-pass" };
+
+  it("takes rememberMe as a boolean only", async () => {
+    await expect(check(LoginDto, { ...login, rememberMe: true })).resolves.toMatchObject({ rememberMe: true });
+    await expect(check(LoginDto, { ...login, rememberMe: "yes" })).rejects.toThrow(BadRequestException);
+  });
+
+  it("takes one email address for a reset request", async () => {
+    await expect(check(PasswordResetRequestDto, { email: "  jane@example.com " })).resolves.toMatchObject({
+      email: "jane@example.com",
+    });
+    for (const email of ["", "jane", `${"a".repeat(250)}@example.com`, ["a@b.co"]]) {
+      await expect(check(PasswordResetRequestDto, { email })).rejects.toThrow(BadRequestException);
+    }
+  });
+
+  it("needs the new password twice", async () => {
+    await expect(
+      check(ResetPasswordDto, { token: "t", password: "fixture-pass", confirmPassword: "fixture-pasS" }),
+    ).rejects.toThrow(BadRequestException);
   });
 });
 

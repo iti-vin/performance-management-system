@@ -29,7 +29,7 @@ describe("KpiGoalsController actor", () => {
   const controller = new KpiGoalsController(service as unknown as KpiGoalsService);
 
   it("passes the signed-in user id to create", async () => {
-    const dto = { name: "Template", indicators: [] } satisfies CreateKpiGoalTemplateDto;
+    const dto = { name: "Template", description: "Targets", indicators: [] } satisfies CreateKpiGoalTemplateDto;
 
     await controller.create(dto, request);
 
@@ -43,7 +43,7 @@ describe("KpiGoalsController actor", () => {
   });
 
   it("passes the signed-in user id to a new version", async () => {
-    const dto = { name: "Template", indicators: [] };
+    const dto = { name: "Template", description: "Targets", indicators: [] };
 
     await controller.createVersion(TEMPLATE_ID, dto, request);
 
@@ -55,7 +55,7 @@ describe("KpiGoalsController actor", () => {
   });
 
   it("passes the signed-in user id to every read and update", async () => {
-    const dto = { name: "Template", indicators: [] };
+    const dto = { name: "Template", description: "Targets", indicators: [] };
 
     await controller.list(request);
     await controller.getById(TEMPLATE_ID, request);

@@ -329,7 +329,7 @@ export class AccomplishmentsService {
 
   /** The indicators of one frozen version, with their scales and tables: one query for each kind. */
   private async kpiOfVersion(versionId: string | null) {
-    const indicators = versionId ? await this.indicators.find({ where: { versionId } }) : [];
+    const indicators = versionId ? await this.indicators.find({ where: { versionId }, order: { sortOrder: 'ASC' } }) : [];
     const ofThese = { indicatorId: In(indicators.map((indicator) => indicator.indicatorId)) };
     const [scales, matrixRows, matrixColumns] = indicators.length
       ? await Promise.all([

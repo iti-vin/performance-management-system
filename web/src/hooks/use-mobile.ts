@@ -17,6 +17,11 @@ function getServerSnapshot() {
   return false;
 }
 
+/** False on the server and until the browser says otherwise: for work a phone must never start. */
+export function useIsWide() {
+  return useSyncExternalStore(subscribe, () => !getSnapshot(), () => false);
+}
+
 export function useIsMobile() {
   return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }

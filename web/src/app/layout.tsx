@@ -4,6 +4,7 @@ import { Toaster } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryProvider } from "@/context/query-provider";
 import { ThemeProvider } from "@/context/theme-provider";
+import { SignInSplash } from "@/features/auth/components/sign-in-splash";
 import "./globals.css";
 
 // Poppins is not a variable font: every weight the screens use is listed.
@@ -42,6 +43,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <QueryProvider>
             <Toaster>
               <TooltipProvider>{children}</TooltipProvider>
+              <SignInSplash />
             </Toaster>
           </QueryProvider>
         </ThemeProvider>

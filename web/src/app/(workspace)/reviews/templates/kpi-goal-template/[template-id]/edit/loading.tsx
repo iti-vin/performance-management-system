@@ -1,5 +1,5 @@
-import { FormPageSkeleton } from "@/components/templates/form-page-template";
+import { KpiEditorSkeleton } from "@/features/review-templates/components/kpi-editor-skeleton";
 
 export default function Loading() {
-  return <FormPageSkeleton />;
+  return <KpiEditorSkeleton />;
 }

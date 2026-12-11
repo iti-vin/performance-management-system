@@ -72,3 +72,34 @@ test("current user carries a role code from pms.user_role", () => {
   );
   assert.deepEqual([...shared.ROLE_CODES], ["ADMIN", "MANAGER", "USER"]);
 });
+
+test("login may ask to be remembered, and does not have to", () => {
+  const login = { identifier: "ADMIN", password: "admin123" };
+  assert.equal(shared.loginRequestSchema.parse(login).rememberMe, undefined);
+  assert.equal(shared.loginRequestSchema.parse({ ...login, rememberMe: true }).rememberMe, true);
+  assert.equal(shared.loginRequestSchema.safeParse({ ...login, rememberMe: "yes" }).success, false);
+});
+
+test("a password reset request takes one email, trimmed", () => {
+  const parse = (email) => shared.passwordResetRequestSchema.safeParse({ email });
+  assert.equal(parse("  jane@example.com ").data.email, "jane@example.com");
+  for (const email of ["", "jane", "jane@", `${"a".repeat(250)}@example.com`]) {
+    assert.equal(parse(email).success, false, email);
+  }
+});
+
+test("a password reset takes the link token and one password of 8 to 16 characters twice", () => {
+  const body = (change) =>
+    shared.passwordResetSchema.safeParse({
+      token: "t",
+      password: "12345678",
+      confirmPassword: "12345678",
+      ...change,
+    });
+  assert.equal(body({}).success, true);
+  assert.equal(body({ token: "" }).success, false);
+  assert.equal(body({ password: "1234567", confirmPassword: "1234567" }).success, false);
+  assert.equal(body({ password: "1".repeat(17), confirmPassword: "1".repeat(17) }).success, false);
+  const mismatch = body({ confirmPassword: "12345679" });
+  assert.deepEqual(mismatch.error.issues.map((issue) => issue.path.join(".")), ["confirmPassword"]);
+});

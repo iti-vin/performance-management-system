@@ -39,6 +39,7 @@ const indicator = (indicatorId: string, name: string, change: Record<string, unk
   matrixTitle: null,
   scaleBound: null,
   useForScoring: false,
+  sortOrder: null,
   ...change,
 });
 

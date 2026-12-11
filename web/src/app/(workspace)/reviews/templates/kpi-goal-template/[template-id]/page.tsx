@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { DetailPageSkeleton } from "@/components/templates/detail-page-template";
 import { GoalTemplateDetailsView } from "@/features/review-templates/components/goal-template-details-view";
+import { KpiEditorSkeleton } from "@/features/review-templates/components/kpi-editor-skeleton";
 import { GoalTemplateNotice } from "@/features/review-templates/components/goal-template-notice";
 import { TemplateVersionHistory, parseTemplateVersion } from "@/features/review-templates/components/template-version-history";
 import { GOAL_TEMPLATE_PATH } from "@/constants/goal-template-path";
@@ -54,7 +54,7 @@ async function KpiGoalTemplateRecord({ params, searchParams }: KpiGoalTemplatePa
 
 export default function KpiGoalTemplateRecordPage(props: KpiGoalTemplatePageProps) {
   return (
-    <Suspense fallback={<DetailPageSkeleton aside={false} actions={0} />}>
+    <Suspense fallback={<KpiEditorSkeleton />}>
       <KpiGoalTemplateRecord {...props} />
     </Suspense>
   );

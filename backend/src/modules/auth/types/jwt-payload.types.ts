@@ -4,4 +4,8 @@ export interface JwtPayload {
   email?: string;
   username?: string;
   type: string;
+  /** The password version at sign time. A token of an older password is refused. */
+  pv?: string;
+  /** A remembered session: it lasts seven days and is never renewed. */
+  rem?: boolean;
 }

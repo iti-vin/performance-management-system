@@ -7,6 +7,7 @@ import {
 import { hasChoices, type BehavioralTemplate } from "@/features/review-templates/services/behavioral-template-state";
 import type { KpiGoalTemplate } from "@/features/review-templates/services/kpi-goal-template-model";
 import { toMatrixInput } from "@/features/review-templates/services/indicator-matrix";
+import { tiersToMatrix } from "@/features/review-templates/services/scoring-tiers";
 
 /**
  * Editor drafts to API request bodies. Use `safeParse` results: a draft can be
@@ -60,8 +61,8 @@ export function toSaveGoalTemplateRequest(
       weight: Number(indicator.weight),
       scoreTargetMet: Number(indicator.scoreMet),
       scoreBelowTarget: Number(indicator.scoreBelow),
-      // The matrix, its rows, and whether it scores: the same shape the API checks.
-      ...toMatrixInput(indicator),
+      // The five levels as the scale that scores: the same shape the API checks.
+      ...toMatrixInput({ matrix: tiersToMatrix(indicator.direction, indicator.borders) }),
     })),
   });
 }

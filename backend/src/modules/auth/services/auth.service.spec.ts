@@ -5,6 +5,7 @@ import {
   ServiceUnavailableException,
   UnauthorizedException,
 } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
 import { Test } from "@nestjs/testing";
 import { getRepositoryToken } from "@nestjs/typeorm";
@@ -18,6 +19,10 @@ import type { JwtPayload } from "../types/jwt-payload.types.js";
 import { AuthService } from "./auth.service.js";
 import { LoginLockedException, UnknownNameLocks } from "./login-lock.js";
 import { AccountRegistrationService } from "./account-registration.service.js";
+import { passwordVersionOf } from "./account-keys.js";
+
+const SECRET = "unit-test-secret";
+const versionOf = (passwordHash: string) => passwordVersionOf(SECRET, passwordHash);
 
 const user: User = {
   id: "30",
@@ -71,6 +76,7 @@ describe("Auth services", () => {
         { provide: getRepositoryToken(UserRole), useValue: roles },
         { provide: JwtService, useValue: jwt },
         { provide: DataSource, useValue: dataSource },
+        { provide: ConfigService, useValue: { getOrThrow: () => SECRET } },
       ],
     }).compile();
     service = moduleRef.get(AuthService);
@@ -160,9 +166,56 @@ describe("Auth services", () => {
     expect(locks.fail("first", 0)).toBeNull();
   });
 
+  describe("session length", () => {
+    const signedIn = async (rememberMe?: boolean) => {
+      const account = { ...user, passwordHash: await bcrypt.hash("right-password", 4) };
+      users.findOne.mockResolvedValue(account);
+      const result = await service.login(user.username, "right-password", rememberMe);
+      return { account, result, signed: jwt.sign.mock.calls.at(-1) as unknown as [Record<string, unknown>, { expiresIn: number }] };
+    };
+
+    it("lasts one hour, and carries the version of the password", async () => {
+      const { account, result, signed } = await signedIn();
+
+      expect(result.expiresIn).toBe(3600);
+      expect(signed[0]).toMatchObject({ sub: user.id, type: "access", pv: versionOf(account.passwordHash) });
+      expect(signed[0]).not.toHaveProperty("rem");
+      expect(signed[1]).toMatchObject({ expiresIn: 3600 });
+    });
+
+    it("lasts seven days when the user asks to be remembered", async () => {
+      const { result, signed } = await signedIn(true);
+
+      expect(result.expiresIn).toBe(604800);
+      expect(signed[0]).toMatchObject({ rem: true });
+      expect(signed[1]).toMatchObject({ expiresIn: 604800 });
+    });
+  });
+
   describe("refreshToken", () => {
+    const current = { sub: user.id, type: "access", pv: versionOf(user.passwordHash) };
+
     beforeEach(() => {
       users.findOne.mockResolvedValue(user);
+      jwt.verify.mockImplementation((): JwtPayload => current);
+      jwt.sign.mockImplementation(() => "new-access-token");
+    });
+
+    it("never renews a remembered session, so it ends seven days after the login", async () => {
+      jwt.verify.mockReturnValueOnce({ ...current, rem: true });
+
+      await expect(service.refreshToken("remembered-token")).rejects.toThrow(UnauthorizedException);
+      expect(jwt.sign).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["was signed before the password changed", { ...current, pv: versionOf("old-hash") }],
+      ["carries no password version", { sub: user.id, type: "access" }],
+    ])("rejects a token that %s", async (_reason, payload) => {
+      jwt.verify.mockReturnValueOnce(payload);
+
+      await expect(service.refreshToken("stale-token")).rejects.toThrow(UnauthorizedException);
+      expect(jwt.sign).not.toHaveBeenCalled();
     });
 
     it("returns a new access token with a two-hour expiry", async () => {
@@ -171,7 +224,7 @@ describe("Auth services", () => {
       expect(result).toEqual({ accessToken: "new-access-token", expiresIn: 7200 });
       expect(users.findOne).toHaveBeenCalledWith({ where: { id: user.id } });
       expect(jwt.sign).toHaveBeenCalledWith(
-        expect.objectContaining({ sub: user.id, type: "access" }),
+        expect.objectContaining({ sub: user.id, type: "access", pv: versionOf(user.passwordHash) }),
         expect.objectContaining({ expiresIn: 7200 }),
       );
     });

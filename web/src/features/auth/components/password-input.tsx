@@ -25,8 +25,8 @@ export function PasswordInput({
   const VisibilityIcon = isVisible ? EyeOff : Eye;
 
   return (
-    <InputGroup className="min-h-pms-touch">
-      <InputGroupInput {...props} type={isVisible ? "text" : "password"} />
+    <InputGroup className="min-h-12">
+      <InputGroupInput {...props} type={isVisible ? "text" : "password"} className="px-4" />
       <InputGroupAddon align="inline-end" className="py-0">
         <InputGroupButton
           size="icon-sm"
