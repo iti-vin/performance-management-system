@@ -3,40 +3,26 @@ import { EyeIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface TemplateEditorActionsProps {
-  isPreview: boolean;
   isPublished: boolean;
   isPending: boolean;
-  onPreview: (isPreview: boolean) => void;
+  onPreview: () => void;
   onSave: (intent: "draft" | "publish" | "update") => void;
 }
 
-/** The buttons of the header of a template builder: Back to Builder in a preview, or Preview and the save buttons. */
+/** The Preview and save buttons in the header of a template builder. */
 export function TemplateEditorActions({
-  isPreview,
   isPublished,
   isPending,
   onPreview,
   onSave,
 }: TemplateEditorActionsProps) {
-  if (isPreview) {
-    return (
-      <Button
-        type="button"
-        variant="outline"
-        className="min-h-pms-touch"
-        onClick={() => onPreview(false)}
-      >
-        Back to Builder
-      </Button>
-    );
-  }
   return (
     <>
       <Button
         type="button"
         variant="ghost"
         className="min-h-pms-touch"
-        onClick={() => onPreview(true)}
+        onClick={onPreview}
       >
         <EyeIcon aria-hidden="true" data-icon="inline-start" />
         Preview

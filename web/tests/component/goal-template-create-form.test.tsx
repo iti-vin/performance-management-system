@@ -171,7 +171,7 @@ describe("GoalTemplateCreateForm", () => {
     expect(isBefore(total, screen.getByRole("group", { name: "Indicator 1" }))).toBe(true);
   });
 
-  it("asks first before it publishes, and calls the server only after the user confirms", async () => {
+  it("publishes the new template in one click with the validated scoring matrix", async () => {
     vi.mocked(createGoalTemplate).mockResolvedValue({ message: "" });
     const user = userEvent.setup();
     render(<GoalTemplateCreateForm positions={POSITIONS} />);
@@ -186,10 +186,7 @@ describe("GoalTemplateCreateForm", () => {
 
     await user.click(screen.getByRole("button", { name: "Publish Template" }));
 
-    const dialog = await screen.findByRole("alertdialog", { name: "Publish this template?" });
-    expect(createGoalTemplate).not.toHaveBeenCalled();
-
-    await user.click(within(dialog).getByRole("button", { name: "Publish Template" }));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
 
     expect(createGoalTemplate).toHaveBeenCalledWith(
       expect.objectContaining({ indicators: [expect.objectContaining({ matrixKind: "scale", useForScoring: true })] }),
@@ -246,24 +243,6 @@ describe("KpiGoalTemplateEditor", () => {
     return onSave;
   }
 
-  it("previews the template read-only, and returns to the builder", async () => {
-    const user = userEvent.setup();
-    renderEditor();
-
-    await user.click(screen.getByRole("button", { name: "Preview" }));
-
-    expect(screen.getByRole("heading", { level: 1, name: "KPI Goal Template Preview" })).toBeTruthy();
-    expect(screen.queryByRole("textbox")).toBeNull();
-    expect(screen.getByText("Delivery rate")).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Add indicator" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Delete indicator 1" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Save as Draft" })).toBeNull();
-
-    await user.click(screen.getByRole("button", { name: "Back to Builder" }));
-
-    expect(screen.getByRole("heading", { level: 1, name: "KPI Goal Template Builder" })).toBeTruthy();
-    expect((screen.getByLabelText(/^Indicator Name/) as HTMLInputElement).disabled).toBe(false);
-  });
 
   it("goes back without a prompt while nothing changed", async () => {
     renderEditor();

@@ -1,12 +1,11 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import type { BehavioralTemplateTreeResponseDto, TemplateVersionDto } from "@pms/shared-types";
 
 import { BackLink } from "@/components/molecules/back-link";
 import { StatusBadge } from "@/components/atoms/status-badge";
-import { ConfirmationDialog } from "@/components/molecules/confirmation-dialog";
 import { PageHeader } from "@/components/molecules/page-header";
 import { PinnedBody } from "@/components/molecules/pinned-body";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -20,7 +19,7 @@ import {
 import { BehavioralTemplateDetailsBody } from "@/features/review-templates/components/behavioral-template-details-body";
 import { fromBehavioralTemplateTree } from "@/features/review-templates/services/behavioral-template-editor-state";
 import { useTemplateVersionHistory } from "@/features/review-templates/components/template-version-history";
-import { PUBLISH_CONFIRMATION } from "@/features/review-templates/services/publish-confirmation";
+import { useTemplateWrite } from "@/features/review-templates/hooks/use-template-write";
 import { publishBehavioralTemplate } from "@/features/review-templates/services/manage-behavioral-template";
 
 /**
@@ -36,8 +35,7 @@ interface BehavioralTemplateDetailsViewProps {
 
 export function BehavioralTemplateDetailsView({ tree, shownVersion, versions }: BehavioralTemplateDetailsViewProps) {
   const [message, setMessage] = useState("");
-  const [asking, setAsking] = useState(false);
-  const [isPending, startTransition] = useTransition();
+  const { isPending, write } = useTemplateWrite();
   const { templateId, status, currentVersion } = tree.template;
   const template = fromBehavioralTemplateTree(tree);
   const editHref = `${BEHAVIORAL_TEMPLATE_PATH}/${templateId}/edit`;
@@ -47,7 +45,7 @@ export function BehavioralTemplateDetailsView({ tree, shownVersion, versions }: 
 
   function publish() {
     setMessage("");
-    startTransition(async () => {
+    write(async () => {
       // A success redirects, so a result here is always a failure message.
       setMessage((await publishBehavioralTemplate(templateId)).message);
     });
@@ -58,7 +56,7 @@ export function BehavioralTemplateDetailsView({ tree, shownVersion, versions }: 
       <Link href={editHref} className={buttonVariants({ variant: "outline", className: "min-h-pms-touch" })}>
         Edit Draft
       </Link>
-      <Button type="button" className="min-h-pms-touch" disabled={isPending} onClick={() => setAsking(true)}>
+      <Button type="button" className="min-h-pms-touch" disabled={isPending} onClick={publish}>
         Publish Template
       </Button>
     </>
@@ -103,17 +101,6 @@ export function BehavioralTemplateDetailsView({ tree, shownVersion, versions }: 
         </div>
         {history.panel}
       </div>
-      <ConfirmationDialog
-        open={asking}
-        title={PUBLISH_CONFIRMATION.title}
-        description={PUBLISH_CONFIRMATION.description}
-        confirmLabel={PUBLISH_CONFIRMATION.confirmLabel}
-        onClose={() => setAsking(false)}
-        onConfirm={() => {
-          setAsking(false);
-          publish();
-        }}
-      />
     </div>
   );
 }

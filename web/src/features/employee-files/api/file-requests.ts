@@ -1,6 +1,6 @@
 import "server-only";
 
-import { getAuthorized, postAuthorized, putAuthorized } from "@/api/authorized-requests";
+import { createAuthorized, getAuthorized, postAuthorized, putAuthorized } from "@/api/authorized-requests";
 
 /** `?employeeId=` when one employee is asked for. The id is a checked GUID. */
 const forEmployee = (employeeId?: string) => (employeeId ? `?employeeId=${encodeURIComponent(employeeId)}` : "");
@@ -30,7 +30,7 @@ export function fetchJournalEntries(accessToken: string, employeeId?: string) {
 }
 
 export function postNotice(accessToken: string, body: unknown) {
-  return postAuthorized("nte-notices", accessToken, body);
+  return createAuthorized("nte-notices", accessToken, body);
 }
 
 export function putNotice(accessToken: string, noticeId: string, body: unknown) {
@@ -43,5 +43,5 @@ export function postNoticeAction(accessToken: string, noticeId: string, action: 
 }
 
 export function postJournalEntry(accessToken: string, body: unknown) {
-  return postAuthorized("journal-entries", accessToken, body);
+  return createAuthorized("journal-entries", accessToken, body);
 }

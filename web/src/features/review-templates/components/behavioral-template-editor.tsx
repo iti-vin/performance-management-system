@@ -165,10 +165,9 @@ export function BehavioralTemplateEditor({
           description={purpose}
           actions={
             <TemplateEditorActions
-              isPreview={false}
               isPublished={isPublished}
               isPending={isPending}
-              onPreview={setIsPreview}
+              onPreview={() => setIsPreview(true)}
               onSave={save}
             />
           }

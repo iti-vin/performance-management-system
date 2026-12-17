@@ -40,7 +40,17 @@ type Columns = ComponentProps<typeof DataTable<ResultRowDto>>["columns"];
 const resultHref = (row: ResultRowDto, context: ResultsTableProps["context"]) =>
   `/reviews/results/${row.participantId}${context === "cycle" ? "" : "?from=cycle"}`;
 
-/** The columns of one cycle (the Results tab): the name opens the result, and the rating has its level. */
+const resultAction = (context: ResultsTableProps["context"]): Columns[number] => ({
+  id: "action",
+  heading: "Action",
+  renderCell: (row) => (
+    <Link href={resultHref(row, context)} className={TABLE_PRIMARY_LINK_CLASS}>
+      View Results <span className="sr-only">of {row.employeeName}</span>
+    </Link>
+  ),
+});
+
+/** The columns of one cycle (the Results tab). Both the name and the action open the result. */
 const CYCLE_COLUMNS: Columns = [
   {
     id: "employee",
@@ -56,6 +66,7 @@ const CYCLE_COLUMNS: Columns = [
   { id: "goals", heading: "KPI Goal Score", renderCell: (row) => <Score score={row.goalsScore} /> },
   { id: "behavioral", heading: "Behavioral Score", renderCell: (row) => <Score score={row.behavioralScore} /> },
   { id: "overall", heading: "Overall Rating", renderCell: (row) => <RatingPill score={row.overallScore} /> },
+  resultAction("department"),
 ];
 
 /** The columns of a list across cycles (the Results page). */
@@ -69,15 +80,7 @@ const LIST_COLUMNS: Columns = [
   { id: "goals", heading: "Goals", renderCell: (row) => formatScore(row.goalsScore) },
   { id: "behavioral", heading: "Behavioral", renderCell: (row) => formatScore(row.behavioralScore) },
   { id: "overall", heading: "Overall Rating", renderCell: (row) => formatScore(row.overallScore) },
-  {
-    id: "action",
-    heading: "Action",
-    renderCell: (row) => (
-      <Link href={resultHref(row, "cycle")} className={TABLE_PRIMARY_LINK_CLASS}>
-        View Results <span className="sr-only">of {row.employeeName}</span>
-      </Link>
-    ),
-  },
+  resultAction("cycle"),
 ];
 
 /** The filters of a list across cycles. */

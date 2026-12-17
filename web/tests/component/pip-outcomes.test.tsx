@@ -87,7 +87,7 @@ describe("PlanRecord (Pip-012)", () => {
     const user = userEvent.setup();
     render(<PlanRecord title="Improvement Plan" state="active" actions={{ close: onClose, cancel: onCancel }}>{null}</PlanRecord>);
 
-    await user.click(screen.getByRole("button", { name: "Close Plan" }));
+    await user.click(screen.getByRole("button", { name: "Review Final Outcome" }));
     await user.type(within(await screen.findByRole("dialog")).getByRole("textbox"), "All weeks met.");
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close Plan" }));
 
@@ -98,9 +98,9 @@ describe("PlanRecord (Pip-012)", () => {
 
   it("cancels an open plan with a reason, and offers no close before the plan starts", async () => {
     const user = userEvent.setup();
-    render(<PlanRecord title="Improvement Plan" state="draft" actions={{ cancel: onCancel }}>{null}</PlanRecord>);
+    render(<PlanRecord title="Improvement Plan" state="awaiting_planning" actions={{ cancel: onCancel }}>{null}</PlanRecord>);
 
-    expect(screen.queryByRole("button", { name: "Close Plan" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Review Final Outcome" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Cancel Plan" }));
     await user.type(within(await screen.findByRole("dialog")).getByRole("textbox"), "Enrolled by mistake.");
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Confirm" }));

@@ -29,7 +29,7 @@ interface PlanRecordProps {
   subjectAction?: ReactNode;
   actions?: {
     activate?: () => Promise<PipActionResult>;
-    cancel: (input: { cancelReason: string }) => Promise<PipActionResult>;
+    cancel?: (input: { cancelReason: string }) => Promise<PipActionResult>;
     close?: (input: { completionNote: string }) => Promise<PipActionResult>;
   };
   children: ReactNode;
@@ -67,10 +67,11 @@ export function PlanRecord({ title, subtitle, state, version, history, planning,
 
   const historyOpen = historyOpenedAt !== undefined;
   const activate = actions?.activate;
+  const cancel = actions?.cancel;
   const close = actions?.close;
   const planningLink = planning && (
     <Link href={planning.href} prefetch={false} className={buttonVariants({
-      variant: state === "draft" ? "outline" : "default",
+      variant: activate || close ? "outline" : "default",
       className: "min-h-pms-touch",
     })}>{planning.label}</Link>
   );
@@ -97,10 +98,10 @@ export function PlanRecord({ title, subtitle, state, version, history, planning,
               </Button>
             )}
             {subjectAction}
-            {actions && <Button variant="outline" className="min-h-pms-touch" disabled={isPending} onClick={(event) => confirm("cancel", event.currentTarget)}>Cancel Plan</Button>}
-            {close && <Button variant="outline" className="min-h-pms-touch" disabled={isPending} onClick={(event) => confirm("close", event.currentTarget)}>Close Plan</Button>}
+            {cancel && <Button variant="outline" className="min-h-pms-touch" disabled={isPending} onClick={(event) => confirm("cancel", event.currentTarget)}>Cancel Plan</Button>}
             {planningLink}
             {activate && <Button className="min-h-pms-touch" disabled={isPending} onClick={(event) => confirm("activate", event.currentTarget)}>Activate Plan</Button>}
+            {close && <Button className="min-h-pms-touch" disabled={isPending} onClick={(event) => confirm("close", event.currentTarget)}>Review Final Outcome</Button>}
           </div>
         </div>
       </header>
@@ -122,12 +123,12 @@ export function PlanRecord({ title, subtitle, state, version, history, planning,
           confirmLabel="Activate Plan" cancelLabel="Keep Editing"
           finalFocus={actionTrigger} onClose={() => setConfirmation(null)} onConfirm={() => run(activate)} />
       )}
-      {actions && (
+      {cancel && (
         <ReasonDialog open={confirmation === "cancel"} title="Cancel Plan"
           description="Cancel this plan? This action cannot be undone."
           reasonLabel="Cancellation Reason" placeholder="Enter description" cancelLabel="Close"
           confirmLabel="Confirm" isDestructive finalFocus={actionTrigger} onClose={() => setConfirmation(null)}
-          onConfirm={(cancelReason) => run(() => actions.cancel({ cancelReason }))} />
+          onConfirm={(cancelReason) => run(() => cancel({ cancelReason }))} />
       )}
       {close && (
         <ReasonDialog open={confirmation === "close"} title="Close Plan?"

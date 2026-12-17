@@ -97,6 +97,7 @@ const DETAIL = {
   history: [],
   stages: [{ perspective: "manager", evaluatorName: "Iging ManagerDotTech", deadline: null, state: "locked", isCurrent: true, assignmentId: null }],
   goals: null,
+  resultId: null,
   template: { name: "Quarterly Performance", description: "Reflect on observable behaviors.", version: 2 },
 };
 
@@ -117,6 +118,14 @@ test("a review detail names the frozen template, or none", () => {
   assert.deepEqual(shared.reviewDetailSchema.parse(DETAIL).template, DETAIL.template);
   assert.equal(shared.reviewDetailSchema.parse({ ...DETAIL, template: null }).template, null);
   assert.equal(shared.reviewDetailSchema.safeParse({ ...DETAIL, template: undefined }).success, false);
+});
+
+test("a review detail carries a readable result ID or null", () => {
+  const resultId = guid(151);
+  assert.equal(shared.reviewDetailSchema.parse({ ...DETAIL, resultId }).resultId, resultId);
+  assert.equal(shared.reviewDetailSchema.parse(DETAIL).resultId, null);
+  assert.equal(shared.reviewDetailSchema.safeParse({ ...DETAIL, resultId: "invalid" }).success, false);
+  assert.equal(shared.reviewDetailSchema.safeParse({ ...DETAIL, resultId: undefined }).success, false);
 });
 
 test("a review detail refuses an unknown state or question type, and a missing edit flag", () => {

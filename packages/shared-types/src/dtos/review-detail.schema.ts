@@ -68,6 +68,8 @@ export const reviewDetailSchema = reviewListRowSchema.extend({
     .nullable(),
   sections: z.array(reviewSectionSchema),
   response: reviewResponseSchema.nullable(),
+  /** The participant ID of a released result the caller may read. */
+  resultId: idSchema.nullable(),
   /** Why HR reopened the review, until it is submitted again. Null otherwise. */
   reopenReason: z.string().nullable(),
   /** The earlier submitted versions, newest first. Empty for a reader who may not see the answers. */

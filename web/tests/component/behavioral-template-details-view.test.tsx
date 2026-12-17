@@ -180,28 +180,14 @@ describe("BehavioralTemplateDetailsView", () => {
     expect(screen.queryByText(/cannot be edited/i)).toBeNull();
   });
 
-  it("asks first, and publishes the draft with its id once the user confirms", async () => {
+  it("publishes the shown draft in one click", async () => {
     const user = userEvent.setup();
     render(<BehavioralTemplateDetailsView tree={tree("draft")} />);
 
     await user.click(screen.getByRole("button", { name: "Publish Template" }));
 
-    const dialog = await screen.findByRole("alertdialog", { name: "Publish this template?" });
-    expect(publishBehavioralTemplate).not.toHaveBeenCalled();
-
-    await user.click(within(dialog).getByRole("button", { name: "Publish Template" }));
-
-    expect(publishBehavioralTemplate).toHaveBeenCalledWith(id(1));
-  });
-
-  it("publishes nothing when the user cancels", async () => {
-    const user = userEvent.setup();
-    render(<BehavioralTemplateDetailsView tree={tree("draft")} />);
-
-    await user.click(screen.getByRole("button", { name: "Publish Template" }));
-    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel" }));
-
-    expect(publishBehavioralTemplate).not.toHaveBeenCalled();
+    expect(publishBehavioralTemplate).toHaveBeenCalledExactlyOnceWith(id(1));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
   it("shows the reason when the API refuses to publish", async () => {
@@ -210,7 +196,6 @@ describe("BehavioralTemplateDetailsView", () => {
     render(<BehavioralTemplateDetailsView tree={tree("draft")} />);
 
     await user.click(screen.getByRole("button", { name: "Publish Template" }));
-    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Publish Template" }));
 
     // Beside the header that holds the button: in the scrolled body it can be out of sight.
     const reason = await screen.findByText("The template is already published.");

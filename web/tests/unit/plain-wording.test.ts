@@ -2,7 +2,6 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { PUBLISH_CONFIRMATION } from "@/features/review-templates/services/publish-confirmation";
 import { launchConfirmation, scheduleConfirmation } from "@/features/review-cycles/services/launch-confirmation";
 
 const SRC = resolve(__dirname, "../../src");
@@ -14,7 +13,6 @@ const files = (folder: string): string[] =>
 
 describe("the words of a confirmation", () => {
   it.each([
-    ["publish", PUBLISH_CONFIRMATION.description],
     ["launch", launchConfirmation("CY", 2).description],
     ["schedule", scheduleConfirmation("CY", "2027-01-05").description],
   ])("are plain for %s: no system words", (_name, words) => {

@@ -104,6 +104,16 @@ const week = (weekId: string, startDate: string, endDate: string, status: string
   assessment: null,
   ...extra,
 });
+const assessment = {
+  assessmentId: guid(291), weekId: guid(271), updateId: guid(281), outcome: "met", verifiedActual: 1,
+  remarks: "Checked the log.", missedReason: null, assessedAt: "2026-11-11T00:00:00.000Z",
+};
+const assessedWeek = () => ({
+  ...week(guid(271), "2026-11-04", "2026-11-10", "completed", {
+    update: { updateId: guid(281), weekId: guid(271), employeeId: EMPLOYEE, status: "submitted", progressActual: 1, remarks: "Gate in place.", returnedReason: null, submittedAt: "2026-11-10T00:00:00.000Z", updatedAt: null },
+  }),
+  assessment,
+});
 const detail = (extra: object = {}) => ({
   ...summary(guid(251), "active"),
   sources: [
@@ -124,10 +134,7 @@ const detail = (extra: object = {}) => ({
     },
   ],
   weeks: [
-    week(guid(271), "2026-11-04", "2026-11-10", "completed", {
-      update: { updateId: guid(281), weekId: guid(271), employeeId: EMPLOYEE, status: "submitted", progressActual: 1, remarks: "Gate in place.", returnedReason: null, submittedAt: "2026-11-10T00:00:00.000Z", updatedAt: null },
-      assessment: { assessmentId: guid(291), weekId: guid(271), updateId: guid(281), outcome: "met", verifiedActual: 1, remarks: "Checked the log.", missedReason: null, assessedAt: "2026-11-11T00:00:00.000Z" },
-    }),
+    assessedWeek(),
     week(guid(272), "2026-12-07", "2026-12-13", "pending"),
   ],
   ...extra,
@@ -296,9 +303,9 @@ describe("dedicated PIP page", () => {
   });
 
   it.each([
-    ["draft", ["History", "Cancel Plan", "Edit Plan", "Activate Plan"]],
+    ["draft", ["Edit Plan", "Activate Plan"]],
     ["awaiting_planning", ["History", "Cancel Plan", "Configure Plan"]],
-    ["active", ["History", "Cancel Plan", "Close Plan", "Add Weekly Plan"]],
+    ["active", ["History", "Cancel Plan", "Add Weekly Plan"]],
     ["completed", ["History"]],
     ["not_met", ["History"]],
     ["cancelled", ["History"]],
@@ -310,6 +317,66 @@ describe("dedicated PIP page", () => {
     expect(actions.map((element) => element.textContent?.trim()).filter((name) => name !== "Back to PIP")).toEqual(expected);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.queryByRole("button", { name: "Acknowledge Plan" })).toBeNull();
+  });
+
+  it("does not request history for a draft", async () => {
+    getPlan.mockResolvedValue(ok({ viewer: "staff", plan: detail({ state: "draft" }) }));
+    await PlanContent({ params });
+    expect(getPlanHistory).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { blocker: "no weeks", changes: { weeks: [] } },
+    { blocker: "unassessed week", changes: { weeks: detail().weeks } },
+    { blocker: "uncovered source", changes: { sources: detail().sources.map((source) => ({ ...source, exclusionReason: null })) } },
+    { blocker: "pending referral", changes: { isReferralReviewRequired: true } },
+  ])("withholds final outcome with $blocker", async ({ changes }) => {
+    getPlan.mockResolvedValue(ok({
+      viewer: "staff", plan: detail({ weeks: [assessedWeek()], ...changes }),
+    }));
+    render(await PlanContent({ params }));
+
+    expect(screen.queryByRole("button", { name: /^(Close Plan|Review Final Outcome)$/ })).toBeNull();
+  });
+
+  it.each([
+    { note: "all chains met", outcome: "met", actual: 1, keepsAdd: false },
+    { note: "latest week not met", outcome: "not_met", actual: 2, keepsAdd: true },
+    { note: "missed update but reached target", outcome: "missed", actual: 1, keepsAdd: false },
+    { note: "missed update and fell short", outcome: "missed", actual: 2, keepsAdd: true },
+  ])("shows Review Final Outcome when $note", async ({ outcome, actual, keepsAdd }) => {
+    const first = assessedWeek();
+    const latest = { ...first, assessment: { ...first.assessment, outcome, verifiedActual: actual } };
+    getPlan.mockResolvedValue(ok({ viewer: "staff", plan: { ...detail({ weeks: [latest] }), company: "Acme", createdBy: guid(25) } }));
+    render(await PlanContent({ params }));
+
+    const header = screen.getByRole("heading", { level: 1, name: "Plan 251" }).closest("header")!;
+    expect(within(header).queryByRole("button", { name: "Close Plan" })).toBeNull();
+    const review = within(header).getByRole("button", { name: "Review Final Outcome" });
+    expect(review).toHaveClass("bg-(--pms-button)");
+    const add = within(header).queryByRole("link", { name: "Add Weekly Plan" });
+    if (keepsAdd) {
+      expect(add).toHaveAttribute("href", `/pip/${guid(251)}/weeks/new`);
+      expect(add).toHaveClass("border-border");
+    } else {
+      expect(add).toBeNull();
+    }
+  });
+
+  it("replaces Add Weekly Plan after a met follow-up supersedes a shortfall", async () => {
+    const first = assessedWeek();
+    const shortfall = { ...first, assessment: { ...first.assessment, outcome: "not_met", verifiedActual: 2 } };
+    const followUp = {
+      ...week(guid(272), "2026-11-11", "2026-11-17", "completed"),
+      followUpOfWeekId: first.weekId,
+      assessment: { ...first.assessment, weekId: guid(272), outcome: "met", verifiedActual: 1 },
+    };
+    getPlan.mockResolvedValue(ok({ viewer: "staff", plan: { ...detail({ weeks: [shortfall, followUp] }), company: "Acme", createdBy: guid(25) } }));
+    render(await PlanContent({ params }));
+
+    expect(screen.getByRole("button", { name: "Review Final Outcome" })).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Add Weekly Plan" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Add a Follow-up Week" })).toBeVisible();
   });
 
   it("lets an HR subject acknowledge without loading staff history", async () => {
@@ -494,11 +561,13 @@ describe("plan page interactions", () => {
   it.each([
     { state: "draft", action: "Activate Plan", title: "Activate Plan?", role: "alertdialog", dismiss: "Keep Editing" },
     { state: "active", action: "Cancel Plan", title: "Cancel Plan", role: "dialog", dismiss: "Close" },
-    { state: "active", action: "Close Plan", title: "Close Plan?", role: "dialog", dismiss: "Cancel" },
+    { state: "active", action: "Review Final Outcome", title: "Close Plan?", role: "dialog", dismiss: "Cancel" },
   ] as const)("preserves page scroll and focus when dismissing $title", async ({ state, action, title, role, dismiss }) => {
     getCurrentUser.mockResolvedValue(account("ADMIN"));
     getPlans.mockResolvedValue(ok([]));
-    getPlan.mockResolvedValue(ok({ viewer: "staff", plan: { ...detail({ state }), company: "Acme", createdBy: guid(25) } }));
+    getPlan.mockResolvedValue(ok({
+      viewer: "staff", plan: { ...detail({ state, weeks: [assessedWeek()] }), company: "Acme", createdBy: guid(25) },
+    }));
     for (const mutate of [activatePlan, cancelPlan, closePlan]) mutate.mockClear();
     replaceRoute.mockClear();
     const user = userEvent.setup();
@@ -571,7 +640,7 @@ describe("plan page interactions", () => {
     expect(screen.getByRole("link", { name: "Configure Weekly Plan" })).toHaveAttribute("href", `/pip/${guid(251)}/planning`);
   });
 
-  it("offers active planning and both header actions and sends a trimmed cancellation reason", async () => {
+  it("offers active planning and sends a trimmed cancellation reason while assessment is pending", async () => {
     getCurrentUser.mockResolvedValue(account("ADMIN"));
     getPlans.mockResolvedValue(ok([]));
     getPlan.mockResolvedValue(ok({
@@ -583,7 +652,8 @@ describe("plan page interactions", () => {
     const header = screen.getByRole("heading", { name: "Plan 251" }).closest("header")!;
     expect(within(header).queryByRole("button", { name: "Activate Plan" })).toBeNull();
     expect(within(header).getByRole("link", { name: "Add Weekly Plan" })).toHaveAttribute("href", `/pip/${guid(251)}/weeks/new`);
-    expect(within(header).getByRole("button", { name: "Close Plan" })).toBeVisible();
+    expect(within(header).queryByRole("button", { name: "Close Plan" })).toBeNull();
+    expect(within(header).queryByRole("button", { name: "Review Final Outcome" })).toBeNull();
     await user.click(within(header).getByRole("button", { name: "Cancel Plan" }));
     const cancel = await screen.findByRole("dialog", { name: "Cancel Plan" });
     expect(cancelPlan).not.toHaveBeenCalled();
@@ -780,16 +850,17 @@ describe("progress and outcomes on the detail", () => {
     expect(screen.getByRole("button", { name: "Acknowledge Plan" })).toBeVisible();
     expect(screen.getAllByText("Report Progress")).toHaveLength(1);
     expect(screen.queryByText("Assess Week")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Review Final Outcome" })).toBeNull();
   });
 
-  it("lets staff return and assess an ended week, and end the plan", async () => {
+  it("lets staff return and assess an ended week, with final outcome still unavailable", async () => {
     getPlan.mockResolvedValue(ok({ viewer: "staff", plan: { ...detail({ sources: [], weeks: runningWeeks() }), company: "Acme", createdBy: guid(25) } }));
 
     render(await PlanContent({ params }));
 
     expect(screen.getAllByRole("button", { name: "Return Update" })).toHaveLength(1);
     expect(screen.getAllByText("Assess Week", { selector: "summary" })).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "Close Plan" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Review Final Outcome" })).toBeNull();
     expect(screen.getByRole("button", { name: "Cancel Plan" })).toBeVisible();
     expect(screen.queryByText("Report Progress")).toBeNull();
   });
@@ -799,7 +870,7 @@ describe("progress and outcomes on the detail", () => {
 
     render(await PlanContent({ params }));
 
-    expect(screen.queryByRole("button", { name: /Acknowledge|Cancel Plan|Close Plan/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Acknowledge|Cancel Plan|Close Plan|Review Final Outcome/ })).toBeNull();
     expect(screen.queryByText(/Assess Week|Add a Follow-up Week|Edit Week/)).toBeNull();
   });
 });
@@ -830,30 +901,33 @@ describe("the planning panel after a change", () => {
     render(await PlanContent({ params }));
 
     expect(screen.queryByRole("heading", { name: "Planning" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Close Plan" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Add Weekly Plan" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Review Final Outcome" })).toBeNull();
   });
 });
 
 describe("the outcome panel after a change", () => {
-  it("drops an old close blocker once the week it named is assessed", async () => {
+  it("drops a stale server close blocker after a newer plan read", async () => {
     const assessment = { assessmentId: guid(292), weekId: guid(272), updateId: null, assessorId: guid(26), outcome: "met", verifiedActual: 2, remarks: "Checked.", missedReason: null, assessedAt: "2026-12-14T00:00:00.000Z" };
     const staffPlan = (secondAssessment: object | null) => {
       const weeks = detail().weeks;
       return { viewer: "staff", plan: { ...detail({ sources: [], weeks: [weeks[0]!, { ...weeks[1]!, assessment: secondAssessment }] }), company: "Acme", createdBy: guid(25) } };
     };
     closePlan.mockResolvedValue({ message: "The plan cannot close yet.", fieldErrors: {}, blockers: ["Assess the week of 2026-12-07 to 2026-12-13."] });
-    getPlan.mockResolvedValue(ok(staffPlan(null)));
+    getPlan.mockResolvedValue(ok(staffPlan(assessment)));
     const user = userEvent.setup();
     const { rerender } = render(await PlanContent({ params }));
 
-    await user.click(screen.getByRole("button", { name: "Close Plan" }));
+    await user.click(screen.getByRole("button", { name: "Review Final Outcome" }));
     await user.type(within(await screen.findByRole("dialog")).getByRole("textbox"), "Done.");
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close Plan" }));
+    expect(closePlan).toHaveBeenCalledExactlyOnceWith(guid(251), { completionNote: "Done." });
     expect(await screen.findByText("Assess the week of 2026-12-07 to 2026-12-13.")).toBeVisible();
 
-    getPlan.mockResolvedValue(ok(staffPlan(assessment)));
+    getPlan.mockResolvedValue(ok(staffPlan(null)));
     rerender(await PlanContent({ params }));
 
     expect(screen.queryByText("Assess the week of 2026-12-07 to 2026-12-13.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Review Final Outcome" })).toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ReviewCycleDetailDto, ReviewCycleParticipantDto } from "@pms/shared-types";
+import type { ResultRowDto, ReviewCycleDetailDto, ReviewCycleParticipantDto } from "@pms/shared-types";
 
 import CycleDetailsPage from "@/app/(workspace)/review-cycles/[cycle-id]/page";
 import { DetailsContent } from "@/app/(workspace)/review-cycles/[cycle-id]/details-content";
@@ -711,6 +711,24 @@ describe("DetailsContent", () => {
     await user.click(dialog.getByRole("button", { name: "Cancel Cycle" }));
 
     await waitFor(() => expect(cancelReviewCycle).toHaveBeenCalledWith(ID, { reason: "Budget freeze" }));
+  });
+
+  it("links to the result from both the reviewee name and the Action column", async () => {
+    const finalizedAt = "2026-11-26T00:00:00.000Z";
+    getReviewCycle.mockResolvedValue({ kind: "ok", data: cycle({ state: "completed", finalizedAt }) });
+    const row: ResultRowDto = {
+      participantId: guid(151), cycleId: ID, cycleName: "ZZ demo", employeeName: "Sample Reviewee",
+      position: null, department: null, goalsScore: 4, behavioralScore: 4, overallScore: 4, finalizedAt, releasedAt: null,
+    };
+    getCycleResults.mockResolvedValue({ kind: "ok", data: [row] });
+
+    render(<>{await read({ tab: "results" })}</>);
+
+    const table = within(screen.getByRole("table", { name: "Results of the cycle" }));
+    expect(table.getByRole("columnheader", { name: "Action" })).toBeVisible();
+    const href = `/reviews/results/${row.participantId}?from=cycle`;
+    expect(table.getByRole("link", { name: row.employeeName })).toHaveAttribute("href", href);
+    expect(table.getByRole("link", { name: `View Results of ${row.employeeName}` })).toHaveAttribute("href", href);
   });
 
   it("reads the results of the route, and finalizes that cycle", async () => {

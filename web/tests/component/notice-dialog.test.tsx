@@ -2,6 +2,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { NoticeDialog, type NoticeDialogProps } from "@/features/employee-files/components/notice-dialog";
 
 vi.mock("next/navigation", async () => await import("../utils/search-params"));
@@ -42,7 +43,11 @@ const actions = { onIssue: vi.fn(), onClose: vi.fn(), onCancel: vi.fn() };
 
 function show({ today = "2026-12-05", url = `?tab=nte&notice=${ID}`, ...props }: Partial<NoticeDialogProps> & { today?: string; url?: string } = {}) {
   window.history.replaceState(null, "", url);
-  return render(<NoticeDialog notice={notice()} record={record} staffActions={{ today, editHref: "/edit", ...actions }} {...props} />);
+  return render(
+    <TooltipProvider>
+      <NoticeDialog notice={notice()} record={record} staffActions={{ today, editHref: "/edit", ...actions }} {...props} />
+    </TooltipProvider>,
+  );
 }
 
 const view = () => within(screen.getByRole("dialog", { name: "Unexcused tardiness" }));
@@ -133,6 +138,32 @@ describe("NoticeDialog", () => {
     expect(view().getByText("HR confidential draft. Review details before issuing to the employee.")).toBeVisible();
   });
 
+  it("shows icon labels on hover and keyboard focus after opening the notice", async () => {
+    show({ notice: notice({ status: "draft", issuedAt: null }) });
+    const user = userEvent.setup();
+    const dialog = screen.getByRole("dialog", { name: "Unexcused tardiness" });
+    await waitFor(() => expect(dialog).toHaveFocus());
+    // The box only holds the focus, so it draws no ring around the whole dialog.
+    expect(dialog).toHaveClass("outline-none!");
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+
+    for (const [role, name] of [["button", "History"], ["link", "Edit draft"], ["button", "Close"]]) {
+      const icon = view().getByRole(role, { name });
+      await user.tab();
+      expect(icon).toHaveFocus();
+      expect(await screen.findByRole("tooltip")).toHaveTextContent(name);
+    }
+
+    await user.tab();
+    for (const [role, name] of [["button", "History"], ["link", "Edit draft"], ["button", "Close"]]) {
+      const icon = view().getByRole(role, { name });
+      await user.hover(icon);
+      expect(await screen.findByRole("tooltip")).toHaveTextContent(name);
+      await user.unhover(icon);
+      await waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
+    }
+  });
+
   it("keeps the explanation and the reasons that the notice holds", () => {
     show({ notice: notice({ status: "closed", explanationText: "I was ill.", earlyCloseReason: "Settled in a meeting" }) });
 
@@ -152,11 +183,13 @@ describe("NoticeDialog", () => {
 
   it("puts a read-only notice body on the keyboard tab order so it can scroll", async () => {
     show({ staffActions: undefined, record: undefined });
+    const user = userEvent.setup();
     const body = view().getByRole("region", { name: "Notice to Explain" });
     expect(body).toHaveClass("overflow-y-auto");
-    view().getByRole("button", { name: "Close" }).focus();
 
-    await userEvent.setup().tab();
+    await user.tab();
+    expect(view().getByRole("button", { name: "Close" })).toHaveFocus();
+    await user.tab();
     expect(body).toHaveFocus();
   });
 
@@ -225,10 +258,72 @@ describe("NoticeDialog", () => {
     const user = userEvent.setup();
 
     await user.click(view().getByRole("button", { name: "Issue NTE" }));
-    await user.click(await screen.findByRole("button", { name: "Issue" }));
+    const confirm = within(await screen.findByRole("alertdialog", { name: "Issue Notice to Explain?" }));
+    await user.click(confirm.getByRole("button", { name: "Issue NTE" }));
 
     await waitFor(() => expect(actions.onIssue).toHaveBeenCalledTimes(1));
     expect(await screen.findByRole("dialog", { name: "Unexcused tardiness" })).toBeVisible();
+  });
+
+  it("keeps editing without issuing and gives the confirmation Close icon a tooltip", async () => {
+    show({ notice: notice({ status: "draft", issuedAt: null }) });
+    const user = userEvent.setup();
+    await user.click(view().getByRole("button", { name: "Issue NTE" }));
+
+    const confirm = within(await screen.findByRole("alertdialog", { name: "Issue Notice to Explain?" }));
+    const keepEditing = confirm.getByRole("button", { name: "Keep Editing" });
+    const close = confirm.getByRole("button", { name: "Close" });
+    await waitFor(() => expect(keepEditing).toHaveFocus());
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    await user.tab({ shift: true });
+    expect(close).toHaveFocus();
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Close");
+    await user.tab();
+    await user.hover(close);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Close");
+    await user.unhover(close);
+
+    await user.click(keepEditing);
+    expect(actions.onIssue).not.toHaveBeenCalled();
+    expect(await screen.findByRole("dialog", { name: "Unexcused tardiness" })).toBeVisible();
+  });
+
+  it.each([
+    ["Cancel NTE", "Cancel NTE"],
+    ["Close Early With Exception", "Close this notice early?"],
+  ])("labels the Close icon when HR opens %s", async (action, title) => {
+    show();
+    const user = userEvent.setup();
+    await user.click(view().getByRole("button", { name: action }));
+    const dialog = await screen.findByRole("dialog", { name: title });
+    await waitFor(() => expect(dialog).toHaveFocus());
+    // The box only holds the focus, so it draws no ring around the whole dialog.
+    expect(dialog).toHaveClass("outline-none!");
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+
+    await user.tab();
+    expect(document.activeElement).toHaveAttribute("aria-label", "Close");
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Close");
+  });
+
+  it("labels the Close icon in the employee's explanation confirmation", async () => {
+    const onRespond = vi.fn();
+    show({ record: undefined, staffActions: undefined, subjectActions: { onRead: vi.fn().mockResolvedValue(TAKEN), onRespond } });
+    const user = userEvent.setup();
+    await user.type(view().getByRole("textbox", { name: /Your explanation/ }), "My explanation.");
+    await user.click(view().getByRole("button", { name: "Submit Explanation" }));
+    const confirm = within(await screen.findByRole("alertdialog", { name: "Send your explanation?" }));
+    const cancel = confirm.getByRole("button", { name: "Cancel" });
+    await waitFor(() => expect(cancel).toHaveFocus());
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+
+    await user.tab({ shift: true });
+    const close = confirm.getByRole("button", { name: "Close" });
+    expect(close).toHaveFocus();
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Close");
+    await user.click(close);
+    expect(onRespond).not.toHaveBeenCalled();
+    await waitFor(() => expect(view().getByRole("button", { name: "Submit Explanation" })).toHaveFocus());
   });
 
   it("asks for a reason to close early, and plainly after the deadline", async () => {

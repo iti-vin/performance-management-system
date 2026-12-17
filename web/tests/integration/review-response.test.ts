@@ -49,6 +49,7 @@ const DETAIL = {
   history: [],
   stages: [],
   goals: null,
+  resultId: null,
   sections: [],
   response: null,
   template: null,

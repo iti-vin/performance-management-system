@@ -121,11 +121,11 @@ describe("the review list skeleton", () => {
     expect(container.querySelectorAll('[data-slot="skeleton-scope"]')).toHaveLength(hasScope ? 1 : 0);
   });
 
-  it("is the loading state of the Reviews route, under the real heading and the real action", () => {
+  it("is the loading state of the Reviews route, under the real heading", () => {
     render(asRole("hr", <ReviewsLoading />));
 
     expect(screen.getByRole("heading", { level: 1, name: "Reviews" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "View Results" })).toHaveAttribute("href", "/reviews/results");
+    expect(screen.queryByRole("link", { name: "View Results" })).toBeNull();
     expect(screen.getByRole("status")).toHaveClass("skeleton-reveal");
   });
 });

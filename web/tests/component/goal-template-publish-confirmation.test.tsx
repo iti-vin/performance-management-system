@@ -1,5 +1,5 @@
 import type { GoalTemplateDetailResponseDto } from "@pms/shared-types";
-import { render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GoalTemplateDetailsView } from "@/features/review-templates/components/goal-template-details-view";
@@ -17,7 +17,6 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 const ID = (suffix: string) => `3f2504e0-4f89-41d3-9a0c-0305e82c33${suffix}`;
 const POSITIONS = [{ value: "Software Engineer", label: "Software Engineer" }];
-const DIALOG_TEXT = "Once published, this version can't be changed. To make changes later, publish a new version.";
 
 function detail(status: "draft" | "published" = "draft"): GoalTemplateDetailResponseDto {
   return {
@@ -67,29 +66,14 @@ beforeEach(() => {
 });
 
 describe("KPI edit form, Publish Template", () => {
-  it("asks first, and sends the publish intent only after the user confirms", async () => {
+  it("publishes the edited draft in one click", async () => {
     const user = userEvent.setup();
     render(<GoalTemplateEditForm detail={detail("draft")} positions={POSITIONS} />);
 
     await user.click(screen.getByRole("button", { name: "Publish Template" }));
 
-    const dialog = await screen.findByRole("alertdialog", { name: "Publish this template?" });
-    expect(dialog.textContent).toContain(DIALOG_TEXT);
-    expect(saveGoalTemplateEdits).not.toHaveBeenCalled();
-
-    await user.click(within(dialog).getByRole("button", { name: "Publish Template" }));
-
-    expect(saveGoalTemplateEdits).toHaveBeenCalledWith(ID("01"), expect.anything(), "publish");
-  });
-
-  it("sends nothing when the user cancels", async () => {
-    const user = userEvent.setup();
-    render(<GoalTemplateEditForm detail={detail("draft")} positions={POSITIONS} />);
-
-    await user.click(screen.getByRole("button", { name: "Publish Template" }));
-    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel" }));
-
-    expect(saveGoalTemplateEdits).not.toHaveBeenCalled();
+    expect(saveGoalTemplateEdits).toHaveBeenCalledExactlyOnceWith(ID("01"), expect.anything(), "publish");
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
   it("still asks before Update Template, and sends the update intent once the user confirms", async () => {
@@ -119,28 +103,30 @@ describe("KPI edit form, Publish Template", () => {
 });
 
 describe("KPI details view, Publish Template", () => {
-  it("asks first, and publishes the draft with its id once the user confirms", async () => {
+  it("publishes once across rapid clicks and allows retry after a refusal", async () => {
     const user = userEvent.setup();
+    const pending = Promise.withResolvers<{ message: string }>();
+    vi.mocked(publishGoalTemplate).mockReturnValueOnce(pending.promise);
     render(<GoalTemplateDetailsView detail={detail("draft")} positions={POSITIONS} />);
+    const publish = screen.getByRole("button", { name: "Publish Template" });
 
-    await user.click(screen.getByRole("button", { name: "Publish Template" }));
+    act(() => {
+      fireEvent.click(publish);
+      fireEvent.click(publish);
+    });
 
-    const dialog = await screen.findByRole("alertdialog", { name: "Publish this template?" });
-    expect(publishGoalTemplate).not.toHaveBeenCalled();
+    expect(publishGoalTemplate).toHaveBeenCalledExactlyOnceWith(ID("01"));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(publish).toBeDisabled();
+    await user.click(publish);
+    expect(publishGoalTemplate).toHaveBeenCalledTimes(1);
 
-    await user.click(within(dialog).getByRole("button", { name: "Publish Template" }));
+    await act(async () => pending.resolve({ message: "The template could not be published." }));
 
-    expect(publishGoalTemplate).toHaveBeenCalledWith(ID("01"));
-  });
-
-  it("publishes nothing when the user cancels", async () => {
-    const user = userEvent.setup();
-    render(<GoalTemplateDetailsView detail={detail("draft")} positions={POSITIONS} />);
-
-    await user.click(screen.getByRole("button", { name: "Publish Template" }));
-    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel" }));
-
-    expect(publishGoalTemplate).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent("The template could not be published.");
+    expect(publish).toBeEnabled();
+    await user.click(publish);
+    expect(publishGoalTemplate).toHaveBeenCalledTimes(2);
   });
 });
 

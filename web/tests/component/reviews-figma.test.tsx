@@ -117,9 +117,9 @@ describe("a filter with no control", () => {
 });
 
 describe("View Results", () => {
-  it("is a primary button, like the create buttons of the other modules", () => {
+  it("has no Results action at the top of All Reviews", () => {
     render(<ReviewsPage searchParams={Promise.resolve({})} />);
 
-    expect(screen.getByRole("link", { name: "View Results" })).toHaveClass("bg-(--pms-button)");
+    expect(screen.queryByRole("link", { name: "View Results" })).toBeNull();
   });
 });

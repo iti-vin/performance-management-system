@@ -1,11 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import type { GoalTemplateDetailResponseDto, TemplateVersionDto } from "@pms/shared-types";
 
 import { StatusBadge } from "@/components/atoms/status-badge";
-import { ConfirmationDialog } from "@/components/molecules/confirmation-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { GOAL_TEMPLATE_PATH } from "@/constants/goal-template-path";
@@ -16,7 +15,7 @@ import {
 import { KpiGoalTemplateEditor } from "@/features/review-templates/components/kpi-goal-template-editor";
 import { fromGoalTemplateDetail } from "@/features/review-templates/services/goal-template-editor-state";
 import { useTemplateVersionHistory } from "@/features/review-templates/components/template-version-history";
-import { PUBLISH_CONFIRMATION } from "@/features/review-templates/services/publish-confirmation";
+import { useTemplateWrite } from "@/features/review-templates/hooks/use-template-write";
 import { publishGoalTemplate } from "@/features/review-templates/services/manage-goal-template";
 
 interface GoalTemplateDetailsViewProps {
@@ -34,8 +33,7 @@ interface GoalTemplateDetailsViewProps {
  */
 export function GoalTemplateDetailsView({ detail, positions, shownVersion, versions }: GoalTemplateDetailsViewProps) {
   const [message, setMessage] = useState("");
-  const [asking, setAsking] = useState(false);
-  const [isPending, startTransition] = useTransition();
+  const { isPending, write } = useTemplateWrite();
   const { templateId, status, currentVersion } = detail.template;
   const editHref = `${GOAL_TEMPLATE_PATH}/${templateId}/edit`;
 
@@ -43,7 +41,7 @@ export function GoalTemplateDetailsView({ detail, positions, shownVersion, versi
 
   function publish() {
     setMessage("");
-    startTransition(async () => {
+    write(async () => {
       // A success redirects, so a result here is always a failure message.
       setMessage((await publishGoalTemplate(templateId)).message);
     });
@@ -89,7 +87,7 @@ export function GoalTemplateDetailsView({ detail, positions, shownVersion, versi
                     type="button"
                     className="min-h-pms-touch"
                     disabled={isPending}
-                    onClick={() => setAsking(true)}
+                    onClick={publish}
                   >
                     Publish Template
                   </Button>
@@ -101,17 +99,6 @@ export function GoalTemplateDetailsView({ detail, positions, shownVersion, versi
               )}
           </>
         )}
-      />
-      <ConfirmationDialog
-        open={asking}
-        title={PUBLISH_CONFIRMATION.title}
-        description={PUBLISH_CONFIRMATION.description}
-        confirmLabel={PUBLISH_CONFIRMATION.confirmLabel}
-        onClose={() => setAsking(false)}
-        onConfirm={() => {
-          setAsking(false);
-          publish();
-        }}
       />
     </>
   );

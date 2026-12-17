@@ -65,7 +65,7 @@ export function DateRangeField({ label, today, value, onChange }: DateRangeField
     >
       <PopoverTrigger
         aria-label={`${label}: ${words}`}
-        className={cn(buttonVariants({ variant: "outline" }), "min-h-pms-touch w-full min-w-0 justify-start gap-2 rounded-pms-control bg-card font-normal")}
+        className={cn(buttonVariants({ variant: "outline" }), "min-h-pms-touch w-full min-w-0 justify-start gap-2 rounded-pms-control border-input bg-card font-normal")}
       >
         <CalendarIcon aria-hidden="true" className="text-primary" />
         <span className="truncate">{words}</span>

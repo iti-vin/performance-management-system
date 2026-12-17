@@ -8,10 +8,11 @@ import {
   ErrorSummary,
   type ErrorSummaryItem,
 } from "@/components/molecules/error-summary";
-import { BackLink } from "@/components/molecules/back-link";
+import { BackButton, BackLink } from "@/components/molecules/back-link";
 import { PageHeader } from "@/components/molecules/page-header";
 import { UnsavedChangesDialog } from "@/components/molecules/unsaved-changes-dialog";
 import { KpiBasicInformation } from "@/features/review-templates/components/kpi-basic-information";
+import { KpiGoalTemplatePreview } from "@/features/review-templates/components/kpi-goal-template-preview";
 import { KpiIndicatorList } from "@/features/review-templates/components/kpi-indicator-list";
 import { TemplateEditorActions } from "@/features/review-templates/components/template-editor-actions";
 import {
@@ -55,7 +56,7 @@ const FORM_ID = "kpi-goal-template-form";
 /**
  * The KPI Goal Template builder of the design: a back link and a header with
  * Preview, Save as Draft and Publish Template that stay in place, a Basic
- * Information card, and one card per indicator. Preview shows it read-only.
+ * Information card, and one card per indicator. Preview shows the assessment table.
  */
 export function KpiGoalTemplateEditor({
   initialTemplate,
@@ -88,8 +89,6 @@ export function KpiGoalTemplateEditor({
     null,
   );
   const [isPreviewing, setIsPreviewing] = useState(false);
-  const isPreview = readOnly || isPreviewing;
-  const setIsPreview = setIsPreviewing;
   const isPublished = status === "published";
   // The indicators a published template already has: their unit and direction are fixed.
   const [lockedIds] = useState(
@@ -153,7 +152,7 @@ export function KpiGoalTemplateEditor({
   }
 
   const messages =
-    validationIntent && !isPreview
+    validationIntent && !readOnly && !isPreviewing
       ? kpiTemplateErrors({ template, positions, lockedIds, intent: validationIntent })
       : {};
 
@@ -181,41 +180,42 @@ export function KpiGoalTemplateEditor({
     <div className="fade-reveal grid w-full min-w-0 content-start pinned:flex pinned:h-full pinned:flex-col">
       <div data-slot="record-header" className="grid min-w-0 gap-1 border-b border-border px-pms-gutter pt-4 pb-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <BackLink
-            href={backHref}
-            label={status && !readOnly ? "Back to Template Details" : "Back to KPI Goal Templates"}
-            onClick={(event) => {
-              if (!isDirty) return;
-              event.preventDefault();
-              setIsLeaving(true);
-            }}
-          />
+          {isPreviewing ? (
+            <BackButton label="Back to Edit Template" onClick={() => setIsPreviewing(false)} />
+          ) : (
+            <BackLink
+              href={backHref}
+              label={status && !readOnly ? "Back to Template Details" : "Back to KPI Goal Templates"}
+              onClick={(event) => {
+                if (!isDirty) return;
+                event.preventDefault();
+                setIsLeaving(true);
+              }}
+            />
+          )}
           {statusLine}
         </div>
         <PageHeader
           title={
             readOnly
               ? "KPI Goal Template Details"
-              : isPreview
-                ? "KPI Goal Template Preview"
-                : status
-                  ? "Edit KPI Goal Template"
-                  : "KPI Goal Template Builder"
+              : status && !isPreviewing
+                ? "Edit KPI Goal Template"
+                : "KPI Goal Template Builder"
           }
           description={
-            isPreview && !readOnly
+            isPreviewing
               ? "Preview the quantitative assessment indicators."
               : "Configure measurable performance outcomes and explicit scoring criteria."
           }
           actions={
             readOnly ? (
               headerActions
-            ) : (
+            ) : !isPreviewing && (
               <TemplateEditorActions
-                isPreview={isPreview}
                 isPublished={isPublished}
                 isPending={isPending}
-                onPreview={setIsPreview}
+                onPreview={() => setIsPreviewing(true)}
                 onSave={save}
               />
             )
@@ -224,33 +224,39 @@ export function KpiGoalTemplateEditor({
       </div>
       <div className="flex min-w-0 pinned:min-h-0 pinned:flex-1">
         <div className="relative min-w-0 flex-1 px-pms-gutter pinned:overflow-y-auto">
-          <form
-            id={FORM_ID}
-            noValidate
-            className="mx-auto grid w-full min-w-0 max-w-pms-form gap-4 py-6"
-            onSubmit={(event) => event.preventDefault()}
-          >
-            <ErrorSummary errors={errors} />
-            <KpiBasicInformation
-              template={template}
-              positions={positions}
-              isPreview={isPreview}
-              messages={messages}
-              onChange={update}
-            />
-            <KpiIndicatorList
-              template={template}
-              isPreview={isPreview}
-              isReadOnly={readOnly}
-              lockedIds={lockedIds}
-              messages={messages}
-              onChange={updateIndicator}
-              onPlace={placeIndicator}
-              onDuplicate={duplicateIndicator}
-              onRemove={removeIndicator}
-              onAdd={addIndicator}
-            />
-          </form>
+          {isPreviewing ? (
+            <div className="mx-auto w-full min-w-0 max-w-pms-detail py-6 wrap-anywhere">
+              <KpiGoalTemplatePreview template={template} />
+            </div>
+          ) : (
+            <form
+              id={FORM_ID}
+              noValidate
+              className="mx-auto grid w-full min-w-0 max-w-pms-form gap-4 py-6"
+              onSubmit={(event) => event.preventDefault()}
+            >
+              <ErrorSummary errors={errors} />
+              <KpiBasicInformation
+                template={template}
+                positions={positions}
+                isPreview={readOnly}
+                messages={messages}
+                onChange={update}
+              />
+              <KpiIndicatorList
+                template={template}
+                isPreview={readOnly}
+                isReadOnly={readOnly}
+                lockedIds={lockedIds}
+                messages={messages}
+                onChange={updateIndicator}
+                onPlace={placeIndicator}
+                onDuplicate={duplicateIndicator}
+                onRemove={removeIndicator}
+                onAdd={addIndicator}
+              />
+            </form>
+          )}
         </div>
         {bodyAside}
       </div>

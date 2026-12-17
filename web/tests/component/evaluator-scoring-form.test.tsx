@@ -195,6 +195,21 @@ describe("EvaluatorScoringForm questions", () => {
     expect(card.getByRole("textbox", { name: "Written Feedback (optional)" })).toBeTruthy();
   });
 
+  it("says that there is no written feedback to a reader who holds the answers", () => {
+    renderForm({ isEditable: false, hasAnswers: true });
+
+    const card = within(screen.getByRole("region", { name: "Written Feedback" }));
+    expect(card.getByText("No written feedback.")).toBeTruthy();
+    expect(card.queryByRole("textbox")).toBeNull();
+  });
+
+  it("claims nothing about the written feedback when the answers are withheld", () => {
+    renderForm({ isEditable: false });
+
+    expect(screen.queryByRole("region", { name: "Written Feedback" })).toBeNull();
+    expect(screen.queryByText("No written feedback.")).toBeNull();
+  });
+
   it("limits a written answer to what the API takes", () => {
     renderForm();
 

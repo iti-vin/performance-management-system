@@ -66,6 +66,7 @@ export function NoticeExplanation({ onRespond }: NoticeExplanationProps) {
         title="Send your explanation?"
         description="You can only send it once, and you can't change it afterwards."
         confirmLabel="Submit"
+        showCloseTooltip
         finalFocus={submitRef}
         onClose={() => setIsAsking(false)}
         onConfirm={send}

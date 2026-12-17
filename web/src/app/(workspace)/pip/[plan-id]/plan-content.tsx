@@ -7,6 +7,7 @@ import { PlanRecord } from "@/features/pip/components/plan-record";
 import { staffOutcomes } from "@/features/pip/components/staff-outcomes";
 import { staffPlanning } from "@/features/pip/components/staff-planning";
 import { PIP_HISTORY_LABELS } from "@/constants/domain-labels";
+import { finalOutcomeOf } from "@/features/pip/services/final-outcome";
 import { activatePlan, cancelPlan, closePlan } from "@/features/pip/services/pip-actions";
 import { getPlan, getPlanHistory, getScopedEmployees } from "@/features/pip/services/pip-reader";
 import { titleOf } from "@/features/pip/services/plan-title";
@@ -38,12 +39,13 @@ export async function PlanContent({ params }: PlanContentProps) {
   }
 
   const { plan } = view;
-  const [employees, events] = await Promise.all([getScopedEmployees(), getPlanHistory(planId)]);
+  const isDraft = plan.state === "draft";
+  const [employees, events] = await Promise.all([getScopedEmployees(), isDraft ? null : getPlanHistory(planId)]);
   const people = employees.kind === "ok" ? employees.data : [];
   const names = new Map(people.map((person) => [person.employeeId, `${person.firstName} ${person.lastName}`]));
   const employeeName = names.get(plan.employeeId);
   const position = people.find((person) => person.employeeId === plan.employeeId)?.position;
-  const history = events.kind === "ok" ? events.data.map((event) => ({
+  const history = events?.kind === "ok" ? events.data.map((event) => ({
     title: PIP_HISTORY_LABELS[event.action] ?? event.action,
     person: event.actorId ? names.get(event.actorId) ?? "Not recorded" : "System",
     occurredAt: event.occurredAt,
@@ -52,9 +54,10 @@ export async function PlanContent({ params }: PlanContentProps) {
   const planning = staffPlanning(plan);
   const weekOutcomes = staffOutcomes(plan, today);
   const isActive = plan.state === "active";
-  const isDraft = plan.state === "draft";
   const isAwaiting = plan.state === "awaiting_planning";
-  const planningLink = isDraft || isAwaiting || (isActive && planning.canAddWeek)
+  const finalOutcome = finalOutcomeOf(plan);
+  const canAddWeek = planning.canAddWeek && (!finalOutcome || finalOutcome.hasUnmetLatestWeek);
+  const planningLink = isDraft || isAwaiting || canAddWeek
     ? { label: isDraft ? "Edit Plan" : isAwaiting ? "Configure Plan" : "Add Weekly Plan", href: planningHref(planId, isActive) }
     : undefined;
 
@@ -63,8 +66,8 @@ export async function PlanContent({ params }: PlanContentProps) {
       state={plan.state} version={planVersion(plan)} history={history} planning={planningLink}
       actions={isDraft || isAwaiting || isActive ? {
         activate: isDraft ? activatePlan.bind(null, planId) : undefined,
-        cancel: cancelPlan.bind(null, planId),
-        close: isActive ? closePlan.bind(null, planId) : undefined,
+        cancel: isDraft ? undefined : cancelPlan.bind(null, planId),
+        close: finalOutcome ? closePlan.bind(null, planId) : undefined,
       } : undefined}>
       <PlanDetail view={view} today={today} employeeName={employeeName} authorName={names.get(plan.createdBy ?? "")}
         coverage={planning.panel}

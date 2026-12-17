@@ -20,6 +20,7 @@ import { CycleResultVisibility } from '../entities/cycle-result-visibility.entit
 import { CycleStageVisibility } from '../entities/cycle-stage-visibility.entity.js';
 import { CycleStage } from '../entities/cycle-stage.entity.js';
 import { Cycle } from '../entities/cycle.entity.js';
+import { EvaluationSnapshot } from '../entities/evaluation-snapshot.entity.js';
 import { ManagerAssignment } from '../entities/manager-assignment.entity.js';
 import { table, type Row } from '../testing/memory-table-spec.js';
 import { ReviewAssessmentService } from './review-assessment.service.js';
@@ -31,6 +32,7 @@ const BOSS = guid(26);
 const HR = guid(24);
 const NEW_BOSS = guid(22);
 const CYCLE = guid(141);
+const PARTICIPANT = 'p-1';
 const VERSION = guid(111);
 const SELF = guid(301);
 const MANAGER = guid(302);
@@ -76,7 +78,7 @@ function world() {
   return {
     cycles: table('cycleId', [{ cycleId: CYCLE, company: COMPANY, name: 'ZZ demo', state: 'active', goalsWeight: 0.5 }]),
     participants: table('participantId', [
-      { participantId: 'p-1', cycleId: CYCLE, employeeId: SUBJECT, behavioralVersionId: VERSION, frozenPosition: 'Software Engineer' },
+      { participantId: PARTICIPANT, cycleId: CYCLE, employeeId: SUBJECT, behavioralVersionId: VERSION, frozenPosition: 'Software Engineer' },
     ]),
     stages: table('stageId', [
       { stageId: 'st-hr', cycleId: CYCLE, perspective: 'hr', sortOrder: 3 },
@@ -91,6 +93,7 @@ function world() {
     responses: table('responseId', []),
     visibility: table('cycleId', [] as Row[]),
     stageVisibility: table('perspective', [] as Row[]),
+    snapshots: table('snapshotId', []),
     audit: table('eventId', []),
     accomplishments: table('accomplishmentId', []),
     managers: table('assignmentId', []),
@@ -135,12 +138,13 @@ const WITHHELD = {
   history: [],
   stages: [],
   goals: null,
+  resultId: null,
 };
 
 describe('ReviewAssessmentService', () => {
   let service: ReviewAssessmentService;
   let db: ReturnType<typeof world>;
-  const dataSource = { transaction: vi.fn() };
+  const dataSource = { transaction: vi.fn(), getRepository: vi.fn() };
   const users = { findOne: vi.fn(async (query: { where: { id: string } }) => ({ id: query.where.id, userRoleId: ACCOUNTS[query.where.id]?.role })) };
   const resolver = {
     resolveAccount: vi.fn(async (userId: string) => ({ company: ACCOUNTS[userId]?.company ?? COMPANY, actorId: ACCOUNTS[userId]?.actorId ?? null })),
@@ -181,6 +185,7 @@ describe('ReviewAssessmentService', () => {
       [AssignmentResponse, db.responses],
       [CycleResultVisibility, db.visibility],
       [CycleStageVisibility, db.stageVisibility],
+      [EvaluationSnapshot, db.snapshots],
       [AuditEvent, db.audit],
       [Accomplishment, db.accomplishments],
       [ManagerAssignment, db.managers],
@@ -191,6 +196,7 @@ describe('ReviewAssessmentService', () => {
       [BehavioralQuestion, db.questions],
       [BehavioralChoiceOption, db.options],
     ];
+    dataSource.getRepository.mockReset().mockImplementation((entity: unknown) => new Map(tables).get(entity));
     dataSource.transaction.mockReset().mockImplementation(async (run: (manager: unknown) => unknown) =>
       run({ getRepository: (entity: unknown) => new Map(tables).get(entity) }),
     );
@@ -797,6 +803,63 @@ describe('ReviewAssessmentService', () => {
   });
 
   describe('get', () => {
+    describe('the result link on completed work', () => {
+      const releaseDate = day('2026-11-26');
+
+      beforeEach(() => {
+        Object.assign(db.cycles.rows[0] as Row, { state: 'completed', releasedAt: releaseDate });
+        db.snapshots.rows.push({ snapshotId: guid(400), cycleId: CYCLE, participantId: PARTICIPANT, releasedAt: releaseDate });
+        set(SELF, { state: 'completed' });
+        respond(SELF, 'submitted', { [Q_RATE]: 4 });
+      });
+
+      it('returns the participant ID to HR only after release and reads snapshot metadata only', async () => {
+        const review = await service.get('admin', SELF);
+        expect(review.resultId).toBe(PARTICIPANT);
+        expect(db.snapshots.findOne).toHaveBeenCalledWith({
+          where: { cycleId: CYCLE, participantId: PARTICIPANT },
+          select: { releasedAt: true },
+        });
+      });
+
+      it('withholds the ID before cycle release, including from HR', async () => {
+        Object.assign(db.cycles.rows[0] as Row, { releasedAt: null });
+        expect((await service.get('admin', SELF)).resultId).toBeNull();
+        expect(db.snapshots.findOne).not.toHaveBeenCalled();
+      });
+
+      it('withholds the ID when the snapshot is not released', async () => {
+        Object.assign(db.snapshots.rows[0] as Row, { releasedAt: null });
+        expect((await service.get('admin', SELF)).resultId).toBeNull();
+      });
+
+      it('still refuses an administrator of another company and skips the snapshot lookup', async () => {
+        await expect(service.get('outsider', SELF)).rejects.toBeInstanceOf(NotFoundException);
+        expect(db.snapshots.findOne).not.toHaveBeenCalled();
+      });
+
+      it('withholds the ID from a peer reviewer who can read their own assignment', async () => {
+        Object.assign(db.stages.rows[0] as Row, { perspective: 'peer' });
+        set(HR_REVIEW, { state: 'completed', evaluatorId: ACCOUNTS.colleague.actorId });
+        expect(await service.get('colleague', HR_REVIEW)).toMatchObject({ isRestricted: false, resultId: null });
+      });
+
+      it('allows partial result access but withholds the ID if the viewer has no allowed stages', async () => {
+        db.stageVisibility.rows.push({ cycleId: CYCLE, perspective: 'self', employeeVisible: true, managerVisible: false });
+        expect((await service.get('user', SELF)).resultId).toBe(PARTICIPANT);
+        db.stageVisibility.rows[0]!.employeeVisible = false;
+        expect((await service.get('user', SELF)).resultId).toBeNull();
+      });
+
+      it('withholds the ID from a restricted review even when another stage opens the result', async () => {
+        db.stageVisibility.rows.push({ cycleId: CYCLE, perspective: 'self', employeeVisible: true, managerVisible: false });
+        set(MANAGER, { state: 'completed' });
+        respond(MANAGER, 'submitted', { [Q_RATE]: 4 });
+        expect(await service.get('user', MANAGER)).toMatchObject({ isRestricted: true, resultId: null });
+        expect(db.snapshots.findOne).not.toHaveBeenCalled();
+      });
+    });
+
     it('says the frozen position and the department of the subject, and whether the caller answers it', async () => {
       expect(await service.get('user', SELF)).toMatchObject({
         subjectPosition: 'Software Engineer',

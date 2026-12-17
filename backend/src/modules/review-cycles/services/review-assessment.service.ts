@@ -26,11 +26,14 @@ import { CycleParticipant } from '../entities/cycle-participant.entity.js';
 import { CycleResultVisibility } from '../entities/cycle-result-visibility.entity.js';
 import { CycleStageVisibility } from '../entities/cycle-stage-visibility.entity.js';
 import { CycleStage } from '../entities/cycle-stage.entity.js';
+import { EvaluationSnapshot } from '../entities/evaluation-snapshot.entity.js';
 import { ManagerAssignment } from '../entities/manager-assignment.entity.js';
 import { Cycle } from '../entities/cycle.entity.js';
 import { evaluatorNameFor, isAnonymous } from './anonymity.js';
 import { currentTeamOf, dayOf } from './cycle-facts.js';
 import { readersOf } from './result-readers.js';
+import { resultVisibilityOf } from './result-visibility.js';
+import { resultAccess } from './results.service.js';
 import { feedbackIn, withFeedback } from './review-feedback.js';
 import { readsColleagueReview } from './review-readers.js';
 import { stageCards } from './review-stage-cards.js';
@@ -89,6 +92,7 @@ const WITHHELD = {
   history: [],
   stages: [],
   goals: null,
+  resultId: null,
 } satisfies Partial<ReviewDetailDto>;
 
 const LOCK_FOR_READ = { mode: 'pessimistic_read' } as const;
@@ -283,6 +287,7 @@ export class ReviewAssessmentService {
     @InjectRepository(ManagerAssignment) private readonly managers: Repository<ManagerAssignment>,
     @InjectRepository(CycleResultVisibility) private readonly visibility: Repository<CycleResultVisibility>,
     @InjectRepository(CycleStageVisibility) private readonly stageVisibility: Repository<CycleStageVisibility>,
+    @InjectRepository(EvaluationSnapshot) private readonly snapshots: Repository<EvaluationSnapshot>,
     private readonly companies: CompanyResolver,
     private readonly dataSource: DataSource,
   ) {}
@@ -293,7 +298,8 @@ export class ReviewAssessmentService {
    */
   async get(userId: string, assignmentId: string): Promise<ReviewDetailDto> {
     const viewer = await viewerOf(this.users, this.companies, userId);
-    const { assignment, cycle, participant, stage, stages, siblings, versions, isOwn, access, administers, team } = await this.findVisible(viewer, assignmentId);
+    const visible = await this.findVisible(viewer, assignmentId);
+    const { assignment, cycle, participant, stage, stages, siblings, versions, isOwn, access, administers, team } = visible;
     const latest = versions[0];
     const isInsider = access === 'insider';
     const people = await peopleOf(this.employees, viewer.company, [participant.employeeId, ...siblings.map((row) => row.evaluatorId)]);
@@ -320,10 +326,11 @@ export class ReviewAssessmentService {
     };
     if (access === 'row') return { ...header, ...WITHHELD };
 
-    const [sections, template, goals] = await Promise.all([
+    const [sections, template, goals, resultId] = await Promise.all([
       this.sectionsOf(participant.behavioralVersionId),
       this.templateOf(viewer.company, participant.behavioralVersionId),
       this.goalsOf(viewer, participant, team),
+      this.resultIdOf(viewer, visible),
     ]);
     // A draft belongs to its evaluator. Others see the last submitted version (PRD 8.3, Rec-003),
     // and nothing of an anonymous one: those answers show only pooled, in the results (Res-008).
@@ -356,7 +363,22 @@ export class ReviewAssessmentService {
               canOpenAll: administers,
             }),
       goals,
+      resultId,
     };
+  }
+
+  /** Links completed work to a released result without loading its evidence. */
+  private async resultIdOf(viewer: Viewer, { assignment, cycle, participant, team }: VisibleReview): Promise<string | null> {
+    if (isOpen(assignment) || !cycle.releasedAt) return null;
+    const { employeeId, participantId } = participant;
+    const { cycleId } = cycle;
+    const snapshot = await this.snapshots.findOne({
+      where: { cycleId, participantId },
+      select: { releasedAt: true },
+    });
+    if (!snapshot?.releasedAt) return null;
+    const visibility = await resultVisibilityOf(this.dataSource, [cycleId]);
+    return resultAccess(viewer, { snapshot, employeeId }, team, visibility.get(cycleId)) === 'none' ? null : participantId;
   }
 
   /**

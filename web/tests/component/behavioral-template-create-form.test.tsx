@@ -95,7 +95,7 @@ describe("BehavioralTemplateCreateForm", () => {
     await user.click(screen.getByRole("checkbox", { name: "Allow Not Observed" }));
 
     await user.click(screen.getByRole("button", { name: "Publish Template" }));
-    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Publish Template" }));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
 
     expect(createBehavioralTemplate).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -105,31 +105,24 @@ describe("BehavioralTemplateCreateForm", () => {
     );
   });
 
-  it("asks first before it publishes, because a published version cannot be changed", async () => {
+  it("keeps the draft and allows retry if publishing is refused", async () => {
+    vi.mocked(createBehavioralTemplate).mockResolvedValueOnce({ message: "The template could not be published." });
     const user = userEvent.setup();
     render(<BehavioralTemplateCreateForm />);
     await fillRequired(user);
+    const publish = screen.getByRole("button", { name: "Publish Template" });
 
-    await user.click(screen.getByRole("button", { name: "Publish Template" }));
+    await user.click(publish);
 
-    const dialog = await screen.findByRole("alertdialog", { name: "Publish this template?" });
-    expect(dialog.textContent).toContain("Once published, this version can't be changed. To make changes later, publish a new version.");
-    expect(createBehavioralTemplate).not.toHaveBeenCalled();
+    expect(await screen.findByText("The template could not be published.")).toBeVisible();
+    expect(screen.getByLabelText(/question title/i)).toHaveValue("Meets deadlines?");
+    await user.click(publish);
+
+    expect(createBehavioralTemplate).toHaveBeenCalledTimes(2);
+    expect(createBehavioralTemplate).toHaveBeenLastCalledWith(expect.anything(), "publish");
   });
 
-  it("sends nothing when the user cancels the publish, and keeps what the user typed", async () => {
-    const user = userEvent.setup();
-    render(<BehavioralTemplateCreateForm />);
-    await fillRequired(user);
-
-    await user.click(screen.getByRole("button", { name: "Publish Template" }));
-    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel" }));
-
-    expect(createBehavioralTemplate).not.toHaveBeenCalled();
-    expect((screen.getByLabelText(/question title/i) as HTMLInputElement).value).toBe("Meets deadlines?");
-  });
-
-  it("checks the template before it asks to publish: no dialog for a template with no name", async () => {
+  it("keeps an invalid template from publishing", async () => {
     const user = userEvent.setup();
     render(<BehavioralTemplateCreateForm />);
 
@@ -137,6 +130,7 @@ describe("BehavioralTemplateCreateForm", () => {
 
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(await screen.findAllByText("Enter a template name.")).not.toHaveLength(0);
+    expect(createBehavioralTemplate).not.toHaveBeenCalled();
   });
 
   it("asks for the template name before it calls the server", async () => {

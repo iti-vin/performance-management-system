@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import type { RefObject } from "react";
+import { useRef, useState, type ReactElement, type RefObject } from "react";
 import { XIcon } from "lucide-react";
 
+import { DialogIconTooltip } from "@/components/molecules/dialog-icon-tooltip";
 import {
   DIALOG_BOX_CLASS,
   DIALOG_CLOSE_CLASS,
@@ -36,6 +36,7 @@ interface ReasonDialogProps {
   placeholder?: string;
   /** True when confirming throws a record away: the button is red. */
   isDestructive?: boolean;
+  showCloseTooltip?: boolean;
   /** Smallest reason length after trimming. Defaults to 1. */
   minLength?: number;
   finalFocus?: RefObject<HTMLElement | null>;
@@ -54,10 +55,18 @@ export function ReasonDialog({
   minLength = 1,
   placeholder,
   isDestructive = false,
+  showCloseTooltip = false,
   finalFocus,
   onClose,
   onConfirm,
 }: ReasonDialogProps) {
+  const popup = useRef<HTMLDivElement>(null);
+  const close = (
+    <DialogClose render={<Button type="button" variant="ghost" size="icon" aria-label="Close" className={DIALOG_CLOSE_CLASS} />}>
+      <XIcon aria-hidden="true" />
+    </DialogClose>
+  );
+
   return (
     <Dialog
       open={open}
@@ -65,7 +74,7 @@ export function ReasonDialog({
         if (!next) onClose();
       }}
     >
-      <DialogContent finalFocus={finalFocus} showCloseButton={false} className={`${DIALOG_BOX_CLASS} sm:max-w-md`}>
+      <DialogContent ref={popup} initialFocus={showCloseTooltip ? popup : undefined} finalFocus={finalFocus} showCloseButton={false} className={`${DIALOG_BOX_CLASS} sm:max-w-md`}>
         {/* Remounts on each open, so the draft never leaks between uses. */}
         {open && (
           <ReasonForm
@@ -77,6 +86,7 @@ export function ReasonDialog({
             minLength={minLength}
             placeholder={placeholder}
             isDestructive={isDestructive}
+            closeControl={showCloseTooltip ? <DialogIconTooltip label="Close" render={close} container={popup} /> : close}
             onClose={onClose}
             onConfirm={onConfirm}
           />
@@ -95,9 +105,11 @@ function ReasonForm({
   minLength,
   placeholder,
   isDestructive,
+  closeControl,
   onClose,
   onConfirm,
-}: Omit<ReasonDialogProps, "open" | "finalFocus"> & {
+}: Omit<ReasonDialogProps, "open" | "finalFocus" | "showCloseTooltip"> & {
+  closeControl: ReactElement;
   reasonLabel: string;
   cancelLabel: string;
   minLength: number;
@@ -128,9 +140,7 @@ function ReasonForm({
     >
       <div data-slot="dialog-head" className={DIALOG_HEAD_CLASS}>
         <DialogTitle className={DIALOG_TITLE_CLASS}>{title}</DialogTitle>
-        <DialogClose render={<Button type="button" variant="ghost" size="icon" aria-label="Close" className={DIALOG_CLOSE_CLASS} />}>
-          <XIcon aria-hidden="true" />
-        </DialogClose>
+        {closeControl}
       </div>
       <DialogDescription className={DIALOG_WORDS_CLASS}>{description}</DialogDescription>
       <div className="px-5 pb-5">

@@ -28,6 +28,14 @@ const open = async (user: ReturnType<typeof userEvent.setup>) => {
 };
 
 describe("DateRangeField", () => {
+  it("uses the same control border as the select filter", () => {
+    render(<Field onChange={vi.fn()} />);
+
+    const trigger = screen.getByRole("button", { name: /Entry date range/ });
+    expect(trigger).toHaveClass("border-input", "min-h-pms-touch", "rounded-pms-control", "bg-card");
+    expect(trigger).not.toHaveClass("border-border");
+  });
+
   it("asks for a date while no range is chosen", () => {
     render(<Field onChange={vi.fn()} />);
 

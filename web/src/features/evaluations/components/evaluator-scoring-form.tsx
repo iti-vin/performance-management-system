@@ -36,6 +36,8 @@ export interface EvaluatorScoringFormProps {
   initialFeedback?: string;
   initialAnswers: Values;
   isEditable: boolean;
+  /** True when the saved answers reached the caller: they may be empty, but not withheld. */
+  hasAnswers?: boolean;
   /** The caller may not read the review: the summary says why, and nothing else shows. */
   isRestricted?: boolean;
   /** True while the review may be saved but not yet submitted. */
@@ -64,7 +66,7 @@ export interface EvaluatorScoringFormProps {
  * the progress stay in place.
  */
 export function EvaluatorScoringForm(props: EvaluatorScoringFormProps) {
-  const { sections, initialAnswers, initialFeedback = "", isEditable, isSubmitBlocked = false, isRestricted = false, backHref, backLabel = "Back to Reviews", onSave, onSubmit } = props;
+  const { sections, initialAnswers, initialFeedback = "", isEditable, isSubmitBlocked = false, isRestricted = false, hasAnswers = false, backHref, backLabel = "Back to Reviews", onSave, onSubmit } = props;
   const { header, summary, history, progressTitle, note } = props;
   const [openSectionId, setOpenSectionId] = useState<string | null>(sections[0]?.sectionId ?? null);
   const router = useRouter();
@@ -197,6 +199,7 @@ export function EvaluatorScoringForm(props: EvaluatorScoringFormProps) {
             )}
             <WrittenFeedback
               isEditable={isEditable}
+              hasAnswers={hasAnswers}
               value={isEditable ? feedback : initialFeedback}
               onChange={(next) => {
                 setFeedback(next);

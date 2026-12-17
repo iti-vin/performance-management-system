@@ -80,29 +80,14 @@ describe("BehavioralTemplateEditForm", () => {
     );
   });
 
-  it("asks first before it publishes a draft, and sends the publish intent once the user confirms", async () => {
+  it("publishes the edited draft in one click", async () => {
     const user = userEvent.setup();
     render(<BehavioralTemplateEditForm tree={TREE} />);
 
     await user.click(screen.getByRole("button", { name: "Publish Template" }));
 
-    const dialog = await screen.findByRole("alertdialog", { name: "Publish this template?" });
-    expect(dialog.textContent).toContain("Once published, this version can't be changed. To make changes later, publish a new version.");
-    expect(saveBehavioralTemplateEdits).not.toHaveBeenCalled();
-
-    await user.click(within(dialog).getByRole("button", { name: "Publish Template" }));
-
-    expect(saveBehavioralTemplateEdits).toHaveBeenCalledWith(id(1), expect.anything(), "publish");
-  });
-
-  it("sends nothing when the user cancels the publish", async () => {
-    const user = userEvent.setup();
-    render(<BehavioralTemplateEditForm tree={TREE} />);
-
-    await user.click(screen.getByRole("button", { name: "Publish Template" }));
-    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Cancel" }));
-
-    expect(saveBehavioralTemplateEdits).not.toHaveBeenCalled();
+    expect(saveBehavioralTemplateEdits).toHaveBeenCalledExactlyOnceWith(id(1), expect.anything(), "publish");
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
   describe("a published template", () => {

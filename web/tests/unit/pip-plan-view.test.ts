@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { improvementPlanDtoSchema, type ImprovementPlanDto } from "@pms/shared-types";
 
+import { finalOutcomeOf } from "@/features/pip/services/final-outcome";
 import { planListSchema, planViewSchema } from "@/features/pip/services/pip-reader";
 
 const guid = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
@@ -92,5 +94,48 @@ describe("the PIP reader", () => {
     const detail = { sources: [], weeks: [], evaluationSummaries };
     expect(planViewSchema.parse({ ...staffRow, ...detail }).plan).toHaveProperty("evaluationSummaries", { [cycleId]: summary });
     expect(planViewSchema.parse({ ...subjectRow, ...detail }).plan).not.toHaveProperty("evaluationSummaries");
+  });
+});
+
+describe("finalOutcomeOf", () => {
+  const ready = improvementPlanDtoSchema.parse({ ...staffRow, sources: [], weeks: [{ ...week, assessment }] });
+  const assessed = ready.weeks[0]!;
+  const source = {
+    sourceId: guid(261), planId: ready.planId, cycleId: guid(141), indicatorId: guid(62),
+    frozenActual: 3, frozenTarget: 2, direction: "lower_is_better", unit: "count",
+    score: 2, matrixCriteriaJson: null, coveredByWeekId: null, exclusionReason: null, isReferralReviewed: true,
+  };
+
+  it.each<{ blocker: string; changes: Partial<ImprovementPlanDto> }>([
+    { blocker: "non-active plan", changes: { state: "completed" } },
+    { blocker: "no weeks", changes: { weeks: [] } },
+    { blocker: "unassessed week", changes: { weeks: [{ ...assessed, assessment: null }] } },
+    { blocker: "uncovered source", changes: { sources: [source] } },
+    { blocker: "pending referral review", changes: { isReferralReviewRequired: true } },
+  ])("returns no outcome for $blocker", ({ changes }) => {
+    expect(finalOutcomeOf({ ...ready, ...changes })).toBeNull();
+  });
+
+  it("accepts covered and excluded sources without relying on the list's week counts", () => {
+    expect(finalOutcomeOf({
+      ...ready, sources: [
+        { ...source, coveredByWeekId: assessed.weekId },
+        { ...source, sourceId: guid(262), exclusionReason: "Role changed." },
+      ],
+    })).toEqual({ hasUnmetLatestWeek: false });
+  });
+
+  it.each([
+    { direction: "higher_is_better", actual: 2, target: 2, unmet: false },
+    { direction: "higher_is_better", actual: 1, target: 2, unmet: true },
+    { direction: "lower_is_better", actual: 0, target: 2, unmet: false },
+    { direction: "lower_is_better", actual: 3, target: 2, unmet: true },
+    { direction: "lower_is_better", actual: null, target: 2, unmet: true },
+    { direction: "lower_is_better", actual: 0, target: null, unmet: true },
+    { direction: null, actual: 0, target: 2, unmet: true },
+  ])("checks a missed assessment with $direction, actual $actual, target $target", ({ direction, actual, target, unmet }) => {
+    const missed = { ...assessed, direction, targetValue: target,
+      assessment: { ...assessed.assessment!, outcome: "missed" as const, verifiedActual: actual } };
+    expect(finalOutcomeOf({ ...ready, weeks: [missed] })).toEqual({ hasUnmetLatestWeek: unmet });
   });
 });

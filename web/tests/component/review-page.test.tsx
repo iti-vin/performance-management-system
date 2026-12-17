@@ -61,6 +61,7 @@ const review = (change: Partial<ReviewDetailDto> = {}): ReviewDetailDto => ({
   history: [],
   stages: [],
   goals: null,
+  resultId: null,
   template: { name: "Quarterly Performance", description: "Reflect on observable behaviors.", version: 2 },
   ...change,
 });
@@ -79,6 +80,25 @@ beforeEach(() => {
 });
 
 describe("ReviewContent", () => {
+  it("links to the result from the completed review header when the API gives an ID", async () => {
+    const resultId = guid(151);
+    getReview.mockResolvedValue({ kind: "ok", data: review({ cycleState: "completed", state: "completed", canEdit: false, resultId }) });
+
+    await renderContent();
+
+    const header = screen.getByRole("heading", { name: "Review Details" }).closest("header")!;
+    expect(within(header).getByRole("link", { name: "View Results" })).toHaveAttribute("href", `/reviews/results/${resultId}`);
+    expect(getResult).not.toHaveBeenCalled();
+  });
+
+  it("has no result link on a completed review without a result ID", async () => {
+    getReview.mockResolvedValue({ kind: "ok", data: review({ cycleState: "completed", state: "completed", canEdit: false }) });
+
+    await renderContent();
+
+    expect(screen.queryByRole("link", { name: "View Results" })).toBeNull();
+  });
+
   it("says who is reviewed, by whom, in which cycle and stage, until when, and where it stands", async () => {
     await renderContent();
 
@@ -610,6 +630,18 @@ describe("Assessment Details", () => {
 
     expect(summary().queryByText("This review is submitted. It cannot be changed.")).toBeNull();
     expect(screen.getByText("This review is submitted. It cannot be changed.")).toBeTruthy();
+  });
+
+  it("says that a submitted review has no written feedback", async () => {
+    await show({ canEdit: false, state: "submitted", response: { version: 1, status: "submitted", submittedAt: "2026-11-26T00:00:00.000Z", answers: [], writtenFeedback: null } });
+
+    expect(screen.getByText("No written feedback.")).toBeTruthy();
+  });
+
+  it("says nothing about written feedback when the API sends no answers", async () => {
+    await show({ canEdit: false, state: "submitted", response: null });
+
+    expect(screen.queryByRole("region", { name: "Written Feedback" })).toBeNull();
   });
 
   // The rule of the designer: each fact starts at the left of its column, not centered in it.

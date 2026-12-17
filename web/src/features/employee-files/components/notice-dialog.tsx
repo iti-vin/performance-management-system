@@ -8,6 +8,7 @@ import { useEffect, useEffectEvent, useId, useRef, useState, useTransition } fro
 
 import { StatusBadge } from "@/components/atoms/status-badge";
 import { ConfirmationDialog } from "@/components/molecules/confirmation-dialog";
+import { DialogIconTooltip } from "@/components/molecules/dialog-icon-tooltip";
 import { DIALOG_BOX_CLASS, DIALOG_CLOSE_CLASS, DIALOG_FOOTER_CLASS, DIALOG_TITLE_CLASS } from "@/components/molecules/dialog-layout";
 import { ReasonDialog } from "@/components/molecules/reason-dialog";
 import { toastSaved } from "@/components/molecules/saved-toast";
@@ -120,6 +121,7 @@ export function NoticeDialog({ notice, record, staffActions, subjectActions }: N
   const [isPending, startTransition] = useTransition();
   const [isHistoryOpen, setHistoryOpen] = useState(false);
   const historyId = useId();
+  const popup = useRef<HTMLDivElement>(null);
   const historyTrigger = useRef<HTMLButtonElement>(null);
   const isVisibleToSubject = notice.status !== "draft" && notice.status !== "cancelled";
   const openedNoticeId = isNamed && isVisibleToSubject && subjectActions ? notice.noticeId : null;
@@ -176,6 +178,8 @@ export function NoticeDialog({ notice, record, staffActions, subjectActions }: N
         }}
       >
         <DialogContent
+          ref={popup}
+          initialFocus={popup}
           showCloseButton={false}
           overlayClassName="supports-backdrop-filter:backdrop-blur-none"
           className={`${DIALOG_BOX_CLASS} inset-x-4 mx-auto flex w-auto max-h-[calc(100dvh-2rem)] min-h-[min(70dvh,var(--container-pms-form))] translate-x-0 flex-col sm:max-w-(--container-pms-form)`}
@@ -187,28 +191,45 @@ export function NoticeDialog({ notice, record, staffActions, subjectActions }: N
             </div>
             <div className="flex shrink-0">
               {record && (
-                <Button
-                  ref={historyTrigger}
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label="History"
-                  aria-expanded={isHistoryOpen}
-                  aria-controls={isHistoryOpen ? historyId : undefined}
-                  className={cn(DIALOG_CLOSE_CLASS, isHistoryOpen && "text-primary")}
-                  onClick={() => setHistoryOpen((open) => !open)}
-                >
-                  <HistoryIcon aria-hidden="true" />
-                </Button>
+                <DialogIconTooltip
+                  label="History"
+                  container={popup}
+                  render={
+                    <Button
+                      ref={historyTrigger}
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-expanded={isHistoryOpen}
+                      aria-controls={isHistoryOpen ? historyId : undefined}
+                      className={cn(DIALOG_CLOSE_CLASS, isHistoryOpen && "text-primary")}
+                      onClick={() => setHistoryOpen((open) => !open)}
+                    >
+                      <HistoryIcon aria-hidden="true" />
+                    </Button>
+                  }
+                />
               )}
               {staffActions && isDraft && (
-                <Link href={staffActions.editHref} aria-label="Edit draft" className={cn(buttonVariants({ variant: "ghost", size: "icon" }), DIALOG_CLOSE_CLASS, "text-primary")}>
-                  <PencilIcon aria-hidden="true" />
-                </Link>
+                <DialogIconTooltip
+                  label="Edit draft"
+                  container={popup}
+                  render={
+                    <Link href={staffActions.editHref} className={cn(buttonVariants({ variant: "ghost", size: "icon" }), DIALOG_CLOSE_CLASS, "text-primary")}>
+                      <PencilIcon aria-hidden="true" />
+                    </Link>
+                  }
+                />
               )}
-              <DialogClose render={<Button type="button" variant="ghost" size="icon" aria-label="Close" className={DIALOG_CLOSE_CLASS} />}>
-                <XIcon aria-hidden="true" />
-              </DialogClose>
+              <DialogIconTooltip
+                label="Close"
+                container={popup}
+                render={
+                  <DialogClose render={<Button type="button" variant="ghost" size="icon" className={DIALOG_CLOSE_CLASS} />}>
+                    <XIcon aria-hidden="true" />
+                  </DialogClose>
+                }
+              />
             </div>
           </div>
           <div className="flex min-h-0 flex-1">
@@ -252,9 +273,11 @@ export function NoticeDialog({ notice, record, staffActions, subjectActions }: N
         <>
           <ConfirmationDialog
             open={isNamed && step === "issue"}
-            title="Issue this notice?"
+            title="Issue Notice to Explain?"
             description="The employee will be notified, and you can't edit the notice anymore. This can't be undone."
-            confirmLabel="Issue"
+            confirmLabel="Issue NTE"
+            cancelLabel="Keep Editing"
+            showCloseTooltip
             onClose={() => setStep((current) => (current === "issue" ? "view" : current))}
             onConfirm={() => run(staffActions.onIssue, "view")}
           />
@@ -263,6 +286,7 @@ export function NoticeDialog({ notice, record, staffActions, subjectActions }: N
             title="Close this notice?"
             description="You won't be able to make changes after closing it."
             confirmLabel="Close NTE"
+            showCloseTooltip
             onClose={() => setStep((current) => (current === "close" ? "view" : current))}
             onConfirm={() => run(() => staffActions.onClose({}), "view")}
           />
@@ -272,6 +296,7 @@ export function NoticeDialog({ notice, record, staffActions, subjectActions }: N
             description="The employee hasn't sent an explanation, and the deadline hasn't passed. Your reason will be kept on record."
             reasonLabel="Reason for early closure"
             confirmLabel="Close Early"
+            showCloseTooltip
             onClose={() => setStep("view")}
             onConfirm={(reason) => run(() => staffActions.onClose({ earlyCloseReason: reason }), "view")}
           />
@@ -283,6 +308,7 @@ export function NoticeDialog({ notice, record, staffActions, subjectActions }: N
             placeholder="Enter description"
             confirmLabel="Confirm"
             cancelLabel="Close"
+            showCloseTooltip
             isDestructive
             onClose={leave}
             onConfirm={(reason) =>

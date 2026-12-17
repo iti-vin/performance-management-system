@@ -1,12 +1,11 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 
-import { ConfirmationDialog } from "@/components/molecules/confirmation-dialog";
 import { BEHAVIORAL_TEMPLATE_PATH } from "@/constants/behavioral-template-path";
 import { BehavioralTemplateEditor } from "@/features/review-templates/components/behavioral-template-editor";
 import type { BehavioralTemplate } from "@/features/review-templates/services/behavioral-template-state";
-import { PUBLISH_CONFIRMATION } from "@/features/review-templates/services/publish-confirmation";
+import { useTemplateWrite } from "@/features/review-templates/hooks/use-template-write";
 import { createBehavioralTemplate } from "@/features/review-templates/services/save-behavioral-template";
 import { toSaveBehavioralTemplateRequest } from "@/features/review-templates/services/template-requests";
 
@@ -14,10 +13,9 @@ type Intent = "draft" | "publish" | "update";
 
 export function BehavioralTemplateCreateForm() {
   const [message, setMessage] = useState("");
-  const [pending, setPending] = useState<BehavioralTemplate | null>(null);
-  const [isPending, startTransition] = useTransition();
+  const { isPending, write } = useTemplateWrite();
 
-  /** Checks the template, then saves a draft or asks before it publishes. */
+  /** Checks the template, then saves a draft or publishes it. */
   function save(template: BehavioralTemplate, intent: Intent) {
     // A new template is a draft: the update intent belongs to a published template.
     if (intent === "update") return;
@@ -27,14 +25,7 @@ export function BehavioralTemplateCreateForm() {
       return;
     }
     setMessage("");
-    if (intent === "publish") setPending(template);
-    else send(template, intent);
-  }
-
-  function send(template: BehavioralTemplate, intent: "draft" | "publish") {
-    const body = toSaveBehavioralTemplateRequest(template);
-    if (!body.success) return;
-    startTransition(async () => {
+    write(async () => {
       // A success redirects, so a result here is always a failure message.
       const result = await createBehavioralTemplate(body.data, intent);
       setMessage(result.message);
@@ -42,25 +33,12 @@ export function BehavioralTemplateCreateForm() {
   }
 
   return (
-    <>
-      <BehavioralTemplateEditor
-        backHref={BEHAVIORAL_TEMPLATE_PATH}
-        onSave={save}
-        submitError={message}
-        onEdit={() => setMessage("")}
-        isPending={isPending}
-      />
-      <ConfirmationDialog
-        open={pending !== null}
-        title={PUBLISH_CONFIRMATION.title}
-        description={PUBLISH_CONFIRMATION.description}
-        confirmLabel={PUBLISH_CONFIRMATION.confirmLabel}
-        onClose={() => setPending(null)}
-        onConfirm={() => {
-          if (pending) send(pending, "publish");
-          setPending(null);
-        }}
-      />
-    </>
+    <BehavioralTemplateEditor
+      backHref={BEHAVIORAL_TEMPLATE_PATH}
+      onSave={save}
+      submitError={message}
+      onEdit={() => setMessage("")}
+      isPending={isPending}
+    />
   );
 }

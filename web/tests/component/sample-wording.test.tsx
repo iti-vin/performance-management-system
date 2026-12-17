@@ -206,6 +206,7 @@ describe("one review", () => {
           history: [],
           stages: [],
           goals: null,
+          resultId: null,
           template: null,
           sections: [],
           response: null,

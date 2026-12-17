@@ -90,7 +90,7 @@ describe("ResultsTable, list and export (PRD 9.9)", () => {
     expect(screen.getAllByRole("row")).toHaveLength(8);
   });
 
-  it("shows the scores of one cycle with their scale, the level of the overall one, and no action column", () => {
+  it("shows the scores of one cycle with their scale, the overall level, and the result action", () => {
     render(<ResultsTable caption="Results" rows={[ROWS[0]!]} context="department" emptyMessage="None." />);
 
     expect(screen.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
@@ -100,6 +100,7 @@ describe("ResultsTable, list and export (PRD 9.9)", () => {
       "KPI Goal Score",
       "Behavioral Score",
       "Overall Rating",
+      "Action",
     ]);
     expect(screen.getByRole("link", { name: "Person 1" })).toHaveAttribute("href", `/reviews/results/${ROWS[0]!.participantId}?from=cycle`);
     expect(screen.getByText("4.10")).toBeTruthy();

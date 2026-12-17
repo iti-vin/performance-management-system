@@ -220,7 +220,7 @@ A table with many columns takes `density="compact"` on `DataTable`: from the sma
 
 Source: seven screenshots of the Figma, 2026-12-01 (second set). Not read from the Figma inspector; the icons are Lucide.
 
-The header reads "Review Details" with the assessment and the employee under it. In order: the facts of the review, Evaluation Overview, Goals Performance, Behavioral Performance, Written Feedback, and the earlier versions. Review Progress stands beside them, 18rem wide from the `split` size.
+The header reads "Review Details" with the assessment and the employee under it. In order: the facts of the review, Evaluation Overview, Goals Performance, Behavioral Performance, Written Feedback, and the earlier versions. Review Progress stands beside them, 18rem wide from the `split` size. Written Feedback with no text reads "No written feedback." to a reader who holds the answers; withheld answers show no card.
 
 | Rule | Value |
 | --- | --- |

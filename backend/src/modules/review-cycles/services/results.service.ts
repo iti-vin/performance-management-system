@@ -56,7 +56,12 @@ const byName = (a: ResultRowDto, b: ResultRowDto) =>
  * released, and an HR administrator of the company from finalization on for other employees.
  * For their own released result, an administrator uses the Employee visibility choices.
  */
-export function resultAccess(viewer: Viewer, { snapshot, employeeId }: Found, team: ReadonlySet<string>, visibility?: ResultVisibility) {
+export function resultAccess(
+  viewer: Viewer,
+  { snapshot, employeeId }: { snapshot: Pick<EvaluationSnapshot, 'releasedAt'>; employeeId: string },
+  team: ReadonlySet<string>,
+  visibility?: ResultVisibility,
+) {
   if (viewer.isAdmin && employeeId !== viewer.actorId) return 'full';
   if (snapshot.releasedAt === null) return 'none';
   return releasedResultAccess({ actorId: viewer.actorId, employeeId, team }, visibility);

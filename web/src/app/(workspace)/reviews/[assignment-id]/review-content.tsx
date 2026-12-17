@@ -1,7 +1,9 @@
 import type { AccomplishmentDetailDto, ResultDetailDto } from "@pms/shared-types";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { PageHeader } from "@/components/molecules/page-header";
+import { buttonVariants } from "@/components/ui/button";
 
 import { getCurrentUser } from "@/features/auth/services/current-user";
 import { EvaluatorScoringForm } from "@/features/evaluations/components/evaluator-scoring-form";
@@ -116,7 +118,19 @@ export async function ReviewContent({ params, searchParams }: ReviewContentProps
       backLabel={cameFromCycle ? "Back to Cycle" : undefined}
       header={
         // The header stays while the review scrolls: it says which assessment this is, and of whom.
-        <PageHeader title={REVIEW_TITLE} description={`${ASSESSMENT_LABELS[review.perspective]} · ${review.subjectName}`} />
+        <PageHeader
+          title={REVIEW_TITLE}
+          description={`${ASSESSMENT_LABELS[review.perspective]} · ${review.subjectName}`}
+          actions={review.resultId && (
+            <Link
+              href={`/reviews/results/${review.resultId}`}
+              prefetch={false}
+              className={buttonVariants({ className: "min-h-pms-touch rounded-pms-control" })}
+            >
+              View Results
+            </Link>
+          )}
+        />
       }
       summary={
         <>
@@ -128,6 +142,7 @@ export async function ReviewContent({ params, searchParams }: ReviewContentProps
       progressTitle={ASSESSMENT_LABELS[review.perspective]}
       note={readOnlyReason(review)}
       initialFeedback={review.response?.writtenFeedback ?? ""}
+      hasAnswers={review.response !== null}
       onSave={saveReviewDraft.bind(null, assignmentId)}
       onSubmit={submitReview.bind(null, assignmentId)}
     />
